@@ -33,6 +33,14 @@ A run of the package manager that upgraded at least one installed package.
   newest package in the package database and keeps that date until the first
   real patch run, so a server that is never patched still ages.
 
+## HW/SW inventory
+
+Only the date of the last successful patch run (the run the age counts
+from) goes into the inventory: *Software > Operating system > Patch day >
+Last successful patch run*. Hosts without a successful run get no entry.
+The value is stored as epoch, so it can be filtered in host views and has
+its own inventory history.
+
 ## Rotated and deleted logs
 
 The agent plugin keeps the known runs in

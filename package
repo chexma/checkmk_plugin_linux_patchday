@@ -9,7 +9,8 @@
                 'installed packages. It keeps the known runs in a state file '
                 'on the host, so rotated or deleted logs lose nothing. Failed '
                 'runs are listed as problems but do not reset the age. Default '
-                'levels 30/90 days.\n'
+                'levels 30/90 days. The HW/SW inventory gets the date of the '
+                'last successful patch run.\n'
                 '\n'
                 'Supported: Ubuntu 20.04+, SLES 15/16, RHEL and Oracle Linux '
                 '8-10. Includes an agent bakery rule and plugin (bakery API '
@@ -19,6 +20,7 @@
                                   'linux_patch_day/agents/linux_patch_day.sh',
                                   'linux_patch_day/bakery/linux_patch_day.py',
                                   'linux_patch_day/checkman/linux_patch_day',
+                                  'linux_patch_day/inventory_ui/linux_patch_day.py',
                                   'linux_patch_day/rulesets/agent_config.py',
                                   'linux_patch_day/rulesets/linux_patch_day.py']},
  'name': 'linux_patch_day',

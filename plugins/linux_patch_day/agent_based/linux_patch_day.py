@@ -22,9 +22,12 @@ from typing import Any
 
 from cmk.agent_based.v2 import (
     AgentSection,
+    Attributes,
     CheckPlugin,
     CheckResult,
     DiscoveryResult,
+    InventoryPlugin,
+    InventoryResult,
     Result,
     Service,
     State,
@@ -183,4 +186,21 @@ check_plugin_linux_patch_day = CheckPlugin(
     check_function=check_linux_patch_day,
     check_default_parameters={"levels": DEFAULT_LEVELS},
     check_ruleset_name="linux_patch_day",
+)
+
+
+def inventory_linux_patch_day(section: Section) -> InventoryResult:
+    """Only the start of the last run that upgraded packages (the same run the age
+    of the service counts from); nothing for the estimate or failed runs."""
+    patched = [u.epoch for u in section.updates if u.result in PATCHED]
+    if patched:
+        yield Attributes(
+            path=["software", "os", "patch_day"],
+            inventory_attributes={"last_successful": max(patched)},
+        )
+
+
+inventory_plugin_linux_patch_day = InventoryPlugin(
+    name="linux_patch_day",
+    inventory_function=inventory_linux_patch_day,
 )

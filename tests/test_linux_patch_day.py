@@ -5,7 +5,7 @@ import datetime
 from pathlib import Path
 
 import pytest
-from cmk.agent_based.v2 import Metric, Result, Service, State
+from cmk.agent_based.v2 import Attributes, Metric, Result, Service, State
 from cmk.bakery.v2_unstable import OS, Plugin, PluginConfig
 from cmk_addons.plugins.linux_patch_day.agent_based import linux_patch_day as plugin
 from cmk_addons.plugins.linux_patch_day.agent_based.linux_patch_day import (
@@ -13,6 +13,7 @@ from cmk_addons.plugins.linux_patch_day.agent_based.linux_patch_day import (
     Update,
     check_linux_patch_day,
     discover_linux_patch_day,
+    inventory_linux_patch_day,
     parse_linux_patch_day,
 )
 from cmk_addons.plugins.linux_patch_day.bakery.linux_patch_day import (
@@ -219,6 +220,48 @@ def test_check_ruleset_form():
     form = rule.parameter_form()
     assert form.elements["levels"].parameter_form.prefill_fixed_levels.value == (30, 90)
     assert DEFAULT_PARAMS == {"levels": ("fixed", (30, 90))}
+
+
+# ---------------------------------------------------------------- inventory
+
+
+def test_inventory_has_only_the_last_successful_run():
+    # newest run failed, the one before succeeded with errors
+    section = parse(
+        f"info|dnf|ok|\nupdate|{epoch('2026-12-16 03:00')}|4|2|dnf update\n"
+        f"update|{epoch('2026-12-10 03:00')}|3|2|dnf update\n"
+        f"update|{epoch('2026-12-01 03:00')}|2|2|dnf update\n"
+    )
+    assert list(inventory_linux_patch_day(section)) == [
+        Attributes(
+            path=["software", "os", "patch_day"],
+            inventory_attributes={"last_successful": epoch("2026-12-10 03:00")},
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "info|apt|ok|\n",
+        f"info|apt|ok|\nbaseline|{epoch('2026-07-01 10:00')}\n",
+        f"info|apt|ok|\nupdate|{epoch('2026-12-01 03:00')}|4|2|apt-get upgrade\n",
+        "info|dnf|error|cannot read db\n",
+    ],
+)
+def test_no_inventory_without_successful_run(output):
+    # neither the estimate nor failed runs are a patch run
+    assert list(inventory_linux_patch_day(parse(output))) == []
+
+
+def test_inventory_ui_node_matches_inventory():
+    from cmk_addons.plugins.linux_patch_day.inventory_ui import linux_patch_day as ui
+
+    node = ui.node_linux_patch_day
+    assert list(node.path) == ["software", "os", "patch_day"]
+    assert set(node.attributes) == {"last_successful"}
+    rendered = node.attributes["last_successful"].render(epoch("2026-12-10 03:00"))
+    assert rendered == "2026-12-10"
 
 
 # ------------------------------------------------------------------- bakery
