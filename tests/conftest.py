@@ -50,6 +50,7 @@ class FakeHost:
         # dnf systems bring their own Python
         (self.root / "usr/libexec").mkdir(parents=True)
         (self.root / "usr/libexec/platform-python").symlink_to(sys.executable)
+        self.databases: list[DnfHistory] = []
 
     @property
     def state(self) -> Path:
@@ -84,7 +85,8 @@ class FakeHost:
         path.chmod(0o755)
 
     def dnf_db(self) -> "DnfHistory":
-        return DnfHistory(self.root / "var/lib/dnf/history.sqlite")
+        self.databases.append(DnfHistory(self.root / "var/lib/dnf/history.sqlite"))
+        return self.databases[-1]
 
     def run(self) -> Run:
         env = {
@@ -153,4 +155,7 @@ class DnfHistory:
 
 @pytest.fixture(name="host")
 def _host(tmp_path):
-    return FakeHost(tmp_path)
+    host = FakeHost(tmp_path)
+    yield host
+    for database in host.databases:
+        database.con.close()

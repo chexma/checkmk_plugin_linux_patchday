@@ -1,0 +1,29 @@
+{'author': 'Andre Eckstein',
+ 'description': 'Days since the last patch run on Linux servers: the Linux '
+                'counterpart of windows_patch_day, with the same service name '
+                '"Patchday", summary and metric "days".\n'
+                '\n'
+                'The agent plugin linux_patch_day.sh reads the package manager '
+                'history (apt on Debian/Ubuntu, zypper on SUSE, dnf on Red Hat '
+                'and Oracle Linux) and reports the runs that upgraded '
+                'installed packages. It keeps the known runs in a state file '
+                'on the host, so rotated or deleted logs lose nothing. Failed '
+                'runs are listed as problems but do not reset the age. '
+                'Default levels 30/90 days.\n'
+                '\n'
+                'Supported: Ubuntu 20.04+, SLES 15/16, RHEL and Oracle Linux '
+                '8-10. Includes an agent bakery rule and plugin (bakery API '
+                'v2, Checkmk 2.5).\n',
+ 'download_url': '',
+ 'files': {'cmk_addons_plugins': ['linux_patch_day/agent_based/linux_patch_day.py',
+                                  'linux_patch_day/agents/linux_patch_day.sh',
+                                  'linux_patch_day/bakery/linux_patch_day.py',
+                                  'linux_patch_day/checkman/linux_patch_day',
+                                  'linux_patch_day/rulesets/agent_config.py',
+                                  'linux_patch_day/rulesets/linux_patch_day.py']},
+ 'name': 'linux_patch_day',
+ 'title': 'Linux patch day',
+ 'version': '2.5.0',
+ 'version.min_required': '2.5.0',
+ 'version.packaged': 'cmk-mkp-tool 3.0.0',
+ 'version.usable_until': None}

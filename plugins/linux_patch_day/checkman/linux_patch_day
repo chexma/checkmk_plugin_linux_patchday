@@ -1,0 +1,45 @@
+title: Linux: Days since the last patch run
+agents: linux
+catalog: os/misc
+license: GPLv2
+distribution: Andre
+description:
+ This check shows when a Linux host was last patched and alerts if that
+ is too long ago. It is the Linux counterpart of the Windows check
+ {windows_patch_day}, with the same service name, summary and metric.
+
+ It needs the agent plugin {linux_patch_day.sh}, which can be deployed and
+ configured with the agent bakery rule {Linux patch day}. The plugin reads
+ the history of the package manager: {/var/log/apt/history.log} and its
+ archives on Debian and Ubuntu, {/var/log/zypp/history} and its archives on
+ SUSE, the dnf history database {/var/lib/dnf/history.sqlite} on Red Hat
+ Enterprise Linux and Oracle Linux. Python is needed only for dnf; dnf
+ brings it along.
+
+ A patch run is a run of the package manager that upgraded at least one
+ installed package; pure installations do not count. The packages of the
+ Checkmk agent and further packages can be excluded by name prefix. On dnf
+ a new kernel counts as upgrade if a kernel package of the same name was
+ installed before. Small runs of the same command at most 30 minutes apart,
+ as made by {unattended-upgrades}, are combined into one.
+
+ The plugin keeps the known runs in {$MK_VARDIR/linux_patch_day.state}, so
+ rotated or deleted logs lose nothing. As long as the history does not
+ change, it only prints this file. If a host has no history at all, the
+ plugin estimates the date of the last patch run once from the newest
+ package in the package database and keeps this estimate until the first
+ real patch run.
+
+ The summary shows the date of the last patch run, the time range of the
+ reported runs and the number of succeeded runs and runs with problems; the
+ details list all of them. The age in whole days, counted from midnight of
+ the patch day, is compared with the levels of the rule {Linux patch day}
+ (default: {WARN} at 30, {CRIT} at 90 days) and reported as metric {days}.
+ Failed or aborted runs are listed as problems but do not reset the age.
+
+ The check is {UNKNOWN} if the history cannot be read and nothing is known
+ from earlier, or if there is neither a patch run nor a package database.
+
+discovery:
+ One service {Patchday} is created if the agent plugin reports a supported
+ package manager.
