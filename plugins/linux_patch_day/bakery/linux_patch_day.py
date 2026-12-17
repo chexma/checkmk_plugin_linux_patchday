@@ -4,20 +4,29 @@ Checkmk 2.5."""
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from cmk.bakery.v2_unstable import OS, BakeryPlugin, FileGenerator, Plugin, PluginConfig
-from pydantic import BaseModel
+from cmk_addons.plugins.linux_patch_day.rulesets.agent_config import migrate_deployment
+from pydantic import BaseModel, model_validator
 
 PLUGIN_FILE = "linux_patch_day.sh"
 CONFIG_FILE = "linux_patch_day.cfg"
 
 
 class Deployment(BaseModel):
-    updatecount: int = 30
+    updatecount: int = 10
     exclude_agent: bool = True
     exclude: Sequence[str] = ()
-    interval: float | None = None
+    # No default: the rule always sets it, and a value without it is a rule of
+    # version 2.5.0 (synchronous unless it had an interval), see migrate_deployment.
+    execution: tuple[Literal["cached"], float] | tuple[Literal["every_call"], None]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate(cls, value: Any) -> Any:
+        """Rules of version 2.5.0 that the ruleset migration has not touched yet."""
+        return migrate_deployment(value) if isinstance(value, dict) else value
 
 
 class Config(BaseModel):
@@ -42,7 +51,7 @@ def get_linux_patch_day_files(conf: Config) -> FileGenerator:
     yield Plugin(
         base_os=OS.LINUX,
         source=Path(PLUGIN_FILE),
-        interval=int(deployment.interval) if deployment.interval else None,
+        interval=int(deployment.execution[1]) if deployment.execution[0] == "cached" else None,
     )
     yield PluginConfig(
         base_os=OS.LINUX,

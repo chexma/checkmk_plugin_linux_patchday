@@ -5,6 +5,13 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- Defaults: 10 patch runs instead of 30 (bakery rule and agent plugin
+  without configuration)
+- Bakery rule: new setting "Execution", by default asynchronous with a
+  cache of one hour; "Run on every agent call" switches it off. Rules of
+  2.5.0 keep their behaviour (with a cache interval asynchronous, without
+  it synchronous)
+
 ## [2.5.0] - 2026-12-17
 
 First version.

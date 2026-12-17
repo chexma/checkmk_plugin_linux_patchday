@@ -148,6 +148,17 @@ def test_apt_reads_compressed_archives(apt):
     ]
 
 
+def test_default_updatecount_is_10(apt):
+    apt.config.unlink(missing_ok=True)
+    apt.write(
+        "/var/log/apt/history.log",
+        "".join(
+            apt_block(f"2026-12-{day:02} 03:00:00", upgrade="a (1, 2)") for day in range(1, 13)
+        ),
+    )
+    assert len(apt.run().updates) == 10
+
+
 def test_updatecount_keeps_newest_and_last_success(apt):
     apt.config.write_text("updatecount=2\n")
     apt.write(

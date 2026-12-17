@@ -233,13 +233,13 @@ def test_bakery_deploys_plugin_and_config():
                     "updatecount": 20,
                     "exclude_agent": True,
                     "exclude": [" linux-", ""],
-                    "interval": 3600.0,
+                    "execution": ("cached", 7200.0),
                 },
             )
         }
     )
     assert list(get_linux_patch_day_files(conf)) == [
-        Plugin(base_os=OS.LINUX, source=Path("linux_patch_day.sh"), interval=3600),
+        Plugin(base_os=OS.LINUX, source=Path("linux_patch_day.sh"), interval=7200),
         PluginConfig(
             base_os=OS.LINUX,
             lines=["updatecount=20", "exclude=check-mk-agent", "exclude=linux-"],
@@ -249,13 +249,46 @@ def test_bakery_deploys_plugin_and_config():
     ]
 
 
-def test_bakery_without_exclusions_and_interval():
+def test_bakery_synchronous_without_exclusions():
     conf = Config.model_validate(
-        {"deployment": ("deploy", {"updatecount": 30, "exclude_agent": False})}
+        {
+            "deployment": (
+                "deploy",
+                {"updatecount": 30, "exclude_agent": False, "execution": ("every_call", None)},
+            )
+        }
     )
     plugin_file, config = get_linux_patch_day_files(conf)
     assert plugin_file.interval is None
     assert config.lines == ["updatecount=30"]
+
+
+def test_bakery_defaults():
+    # what the rule form stores with its prefills
+    defaults = {"updatecount": 10, "exclude_agent": True, "execution": ("cached", 3600.0)}
+    plugin_file, config = get_linux_patch_day_files(
+        Config.model_validate({"deployment": ("deploy", defaults)})
+    )
+    assert plugin_file.interval == 3600
+    assert config.lines == ["updatecount=10", "exclude=check-mk-agent"]
+
+
+@pytest.mark.parametrize(
+    "old, execution",
+    [
+        ({"updatecount": 30, "exclude_agent": True}, ("every_call", None)),
+        ({"updatecount": 30, "exclude_agent": True, "interval": 1800.0}, ("cached", 1800.0)),
+    ],
+)
+def test_rules_of_version_2_5_0_keep_their_behaviour(old, execution):
+    from cmk_addons.plugins.linux_patch_day.rulesets.agent_config import migrate_deployment
+
+    new = migrate_deployment(old)
+    assert new["execution"] == execution and "interval" not in new
+    assert migrate_deployment(new) == new
+    # the bakery copes with rules the migration did not touch yet
+    deployment = Config.model_validate({"deployment": ("deploy", old)}).deployment[1]
+    assert deployment.execution == execution
 
 
 def test_bakery_do_not_deploy():
@@ -270,4 +303,13 @@ def test_bakery_rule_form_matches_bakery_config():
     assert rule.name == bakery_plugin_linux_patch_day.name
     deploy = rule.parameter_form().elements["deployment"].parameter_form.elements[0]
     assert set(deploy.parameter_form.elements) == set(Deployment.model_fields)
-    assert deploy.parameter_form.elements["exclude_agent"].parameter_form.prefill.value
+    elements = deploy.parameter_form.elements
+    assert elements["exclude_agent"].parameter_form.prefill.value
+    assert (
+        elements["updatecount"].parameter_form.prefill.value
+        == Deployment.model_fields["updatecount"].default
+        == 10
+    )
+    execution = elements["execution"].parameter_form
+    assert execution.prefill.value == "cached"
+    assert execution.elements[0].parameter_form.prefill.value == 3600.0

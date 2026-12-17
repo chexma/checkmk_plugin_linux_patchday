@@ -20,8 +20,22 @@ from cmk.rulesets.v1.form_specs import (
 from cmk.rulesets.v1.rule_specs import AgentConfig, Topic
 
 
+def migrate_deployment(value: object) -> dict:
+    """Version 2.5.0 had an optional "interval" instead of "execution": rules without
+    it ran the plugin synchronously and keep doing so."""
+    if not isinstance(value, dict):
+        raise TypeError(value)
+    if "execution" in value:
+        return value
+    value = dict(value)
+    interval = value.pop("interval", None)
+    value["execution"] = ("cached", float(interval)) if interval else ("every_call", None)
+    return value
+
+
 def _deployment_form() -> Dictionary:
     return Dictionary(
+        migrate=migrate_deployment,
         elements={
             "updatecount": DictElement(
                 parameter_form=Integer(
@@ -30,7 +44,7 @@ def _deployment_form() -> Dictionary:
                         "The newest runs are reported and shown in the service details. "
                         "The last successful run is always included."
                     ),
-                    prefill=DefaultValue(30),
+                    prefill=DefaultValue(10),
                     custom_validate=(validators.NumberInRange(min_value=1, max_value=1000),),
                 ),
                 required=True,
@@ -65,18 +79,35 @@ def _deployment_form() -> Dictionary:
                     add_element_label=Label("Add package"),
                 ),
             ),
-            "interval": DictElement(
-                parameter_form=TimeSpan(
-                    title=Title("Run asynchronously and cache the result"),
+            "execution": DictElement(
+                parameter_form=CascadingSingleChoice(
+                    title=Title("Execution"),
                     help_text=Help(
-                        "Without this setting the plugin runs on every agent call. It "
-                        "is fast anyway: as long as the package history does not change, "
-                        "it only prints its state file."
+                        "Asynchronously the plugin runs in the background and its output "
+                        "is reused for the given time. Synchronously it runs on every agent "
+                        "call; it is fast anyway, because it only prints its state file as "
+                        "long as the package history does not change."
                     ),
-                    label=Label("Cache for"),
-                    displayed_magnitudes=[TimeMagnitude.HOUR, TimeMagnitude.MINUTE],
-                    prefill=DefaultValue(3600.0),
+                    elements=[
+                        CascadingSingleChoiceElement(
+                            name="cached",
+                            title=Title("Run asynchronously and cache the result"),
+                            parameter_form=TimeSpan(
+                                label=Label("Cache for"),
+                                displayed_magnitudes=[TimeMagnitude.HOUR, TimeMagnitude.MINUTE],
+                                prefill=DefaultValue(3600.0),
+                                custom_validate=(validators.NumberInRange(min_value=60.0),),
+                            ),
+                        ),
+                        CascadingSingleChoiceElement(
+                            name="every_call",
+                            title=Title("Run on every agent call"),
+                            parameter_form=FixedValue(value=None),
+                        ),
+                    ],
+                    prefill=DefaultValue("cached"),
                 ),
+                required=True,
             ),
         },
     )

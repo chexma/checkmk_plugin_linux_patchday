@@ -7,7 +7,7 @@
 #
 # Configuration $MK_CONFDIR/linux_patch_day.cfg (read line by line, never
 # sourced):
-#   updatecount=30       number of runs to report
+#   updatecount=10       number of runs to report
 #   exclude=<prefix>     packages to ignore, may be repeated. Without the file
 #                        check-mk-agent is excluded.
 #
@@ -31,7 +31,7 @@ ROOT="${LINUX_PATCH_DAY_ROOT:-}"
 MK_CONFDIR="${MK_CONFDIR:-/etc/check_mk}"
 CONFIG_FILE="$MK_CONFDIR/linux_patch_day.cfg"
 
-UPDATECOUNT=30
+UPDATECOUNT=10
 EXCLUDES=""
 MESSAGES=""
 STATUS="ok"

@@ -46,7 +46,8 @@ state file. Deleting the state file makes it read all archives again.
 
 1. Install the MKP (Setup > Extension packages).
 2. Agent bakery: rule **Linux patch day** (Setup > Agents > Agent rules),
-   bake and deploy. Without the bakery copy
+   bake and deploy. By default the plugin reports the newest 10 runs and runs
+   asynchronously with a cache of one hour. Without the bakery copy
    `~/local/lib/python3/cmk_addons/plugins/linux_patch_day/agents/linux_patch_day.sh`
    to `/usr/lib/check_mk_agent/plugins/` on the host.
 3. Service discovery on the hosts: service `Patchday`.
@@ -62,7 +63,7 @@ read-only. Configuration `$MK_CONFDIR/linux_patch_day.cfg`, written by the
 bakery, read line by line:
 
 ```
-updatecount=30          # runs to report; the last successful one is always added
+updatecount=10          # runs to report; the last successful one is always added
 exclude=check-mk-agent  # package name prefix, may be repeated
 ```
 
