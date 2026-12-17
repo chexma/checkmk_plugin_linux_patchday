@@ -16,6 +16,12 @@
 #   <<<linux_patch_day:sep(124)>>>
 #   info|<apt|zypp|dnf>|<ok|error>|<message>
 #   update|<epoch>|<result>|<upgraded packages>|<command>
+#   baseline|<epoch>     only without a successful run: estimated date of the
+#                        last patch run (newest package), frozen once made
+#
+# The runs are also kept in $MK_VARDIR/linux_patch_day.state, so they survive
+# rotated or deleted logs. If no source changed since that file was written,
+# only the file is printed.
 #
 # LINUX_PATCH_DAY_ROOT is a path prefix for tests only.
 
@@ -321,34 +327,132 @@ finish_runs() {
         !success && $2 <= 3 { print; success = 1 }'
 }
 
+# Valid lines of the state file (update|epoch|result|count|command,
+# baseline|epoch); nothing if its first line is not the header.
+read_state() {
+    [ -r "$STATE_FILE" ] || return 1
+    [ "$(head -n 1 "$STATE_FILE" 2>/dev/null)" = "$STATE_HEADER" ] || return 1
+    awk -F'|' '
+        $1 == "update" && NF >= 5 && $2 ~ /^[0-9]+$/ && $3 ~ /^[2-5]$/ && $4 ~ /^[0-9]+$/
+        $1 == "baseline" && NF == 2 && $2 ~ /^[0-9]+$/' "$STATE_FILE"
+}
+
+# Did a source change since the state file was written?
+sources_changed() {
+    local file
+    for file in "$@" "$CONFIG_FILE"; do
+        [ "$file" -nt "$STATE_FILE" ] && return 0
+    done
+    return 1
+}
+
+# Estimate of the last patch run if there is no history: the newest package
+# in the package database (without excluded packages).
+estimate_baseline() {
+    case "$1" in
+        apt)
+            [ -d "$ROOT/var/lib/dpkg/info" ] || return 0
+            find "$ROOT/var/lib/dpkg/info" -maxdepth 1 -name '*.list' -printf '%T@ %f\n' 2>/dev/null |
+                sed 's/\.[0-9]* / /; s/\.list$//; s/:[^:]*$//'
+            ;;
+        *)
+            command -v rpm >/dev/null 2>&1 || return 0
+            rpm ${ROOT:+--root "$ROOT"} -qa --qf '%{INSTALLTIME} %{NAME}\n' 2>/dev/null
+            ;;
+    esac | awk -v EXCLUDES="$EXCLUDES" "$AWK_LIB"'
+        $1 ~ /^[0-9]+$/ && !excluded($2) && $1 > max { max = $1 }
+        END { if (max) print max }'
+}
+
+write_state() {
+    local tmp
+    mkdir -p "$MK_VARDIR" 2>/dev/null
+    if tmp=$(mktemp "$STATE_FILE.XXXXXX" 2>/dev/null) &&
+        { echo "$STATE_HEADER" && cat; } >"$tmp" &&
+        touch -d "@$START" "$tmp" && mv -f "$tmp" "$STATE_FILE"; then
+        return 0
+    fi
+    [ -n "$tmp" ] && rm -f "$tmp"
+    note "cannot write state file $STATE_FILE"
+}
+
+# Known runs older than the time the log covers, plus the runs from the log
+combine() {
+    local cover
+    cover=$(awk -F'|' '$1 == "cover" && (min == "" || $2 < min) { min = $2 } END { print min }' \
+        "$WORK/runs")
+    {
+        grep '^run|' "$WORK/runs"
+        awk -F'|' -v cover="$cover" '
+            $1 == "update" && (cover == "" || $2 < cover) { sub(/^update/, "run"); print }' \
+            "$WORK/state"
+    } | finish_runs
+}
+
 main() {
-    local pm
+    local pm which=youngest baseline=""
+    local -a sources
     pm=$(detect_package_manager)
     [ -n "$pm" ] || exit 0
     read_config
 
+    MK_VARDIR="${MK_VARDIR:-/var/lib/check_mk_agent}"
+    STATE_FILE="$MK_VARDIR/linux_patch_day.state"
+    STATE_HEADER="# linux_patch_day state 1"
+    START=$(date +%s)
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/linux_patch_day.XXXXXX") || exit 1
     trap 'rm -rf "$WORK"' EXIT
-    : >"$WORK/runs"
 
-    # Functions that call note/fail run in this shell, with their output in files
     case "$pm" in
-        apt)
-            read_logs "$ROOT/var/log/apt/history.log" all >"$WORK/log" &&
-                parse_apt <"$WORK/log" | to_epoch >"$WORK/runs"
-            ;;
-        zypp)
-            read_logs "$ROOT/var/log/zypp/history" all >"$WORK/log" &&
-                parse_zypp <"$WORK/log" | to_epoch >"$WORK/runs"
-            ;;
-        dnf)
-            read_dnf "$ROOT/var/lib/dnf/history.sqlite" >"$WORK/runs"
-            ;;
+        apt) sources=("$ROOT/var/log/apt/history.log" "$ROOT/var/log/apt") ;;
+        zypp) sources=("$ROOT/var/log/zypp/history" "$ROOT/var/log/zypp") ;;
+        dnf) sources=("$ROOT/var/lib/dnf/history.sqlite" "$ROOT/var/lib/dnf/history.sqlite-wal") ;;
     esac
 
     echo "<<<linux_patch_day:sep(124)>>>"
+    if read_state >"$WORK/state"; then
+        if ! sources_changed "${sources[@]}"; then
+            echo "info|$pm|ok|"
+            cat "$WORK/state"
+            return 0
+        fi
+        [ "$CONFIG_FILE" -nt "$STATE_FILE" ] && which=all
+    else
+        : >"$WORK/state"
+        which=all
+    fi
+
+    # Functions that call note/fail run in this shell, with their output in files
+    : >"$WORK/runs"
+    case "$pm" in
+        apt)
+            read_logs "${sources[0]}" "$which" >"$WORK/log" &&
+                parse_apt <"$WORK/log" | to_epoch >"$WORK/runs"
+            ;;
+        zypp)
+            read_logs "${sources[0]}" "$which" >"$WORK/log" &&
+                parse_zypp <"$WORK/log" | to_epoch >"$WORK/runs"
+            ;;
+        dnf)
+            read_dnf "${sources[0]}" >"$WORK/runs"
+            ;;
+    esac
+
+    if [ "$STATUS" = ok ]; then
+        combine | sed 's/^/update|/' >"$WORK/new"
+        # The estimate is made once and kept until the first successful run
+        if ! awk -F'|' '$3 <= 3 { found = 1 } END { exit !found }' "$WORK/new"; then
+            baseline=$(sed -n 's/^baseline|//p' "$WORK/state" | head -n 1)
+            [ -n "$baseline" ] || baseline=$(estimate_baseline "$pm")
+            [ -n "$baseline" ] && echo "baseline|$baseline" >>"$WORK/new"
+        fi
+        write_state <"$WORK/new"
+    else
+        cp "$WORK/state" "$WORK/new"
+    fi
+
     echo "info|$pm|$STATUS|${MESSAGES//|//}"
-    finish_runs <"$WORK/runs" | sed 's/^/update|/'
+    cat "$WORK/new"
 }
 
 main "$@"

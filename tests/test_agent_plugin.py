@@ -365,3 +365,212 @@ def test_dnf_without_database_is_ok(dnf):
 def test_rhel_like_systems_are_dnf(host, os_id):
     host.os_release(os_id, "fedora")
     assert host.run().info[0] == "dnf"
+
+
+# --------------------------------------------- state file, fast path, baseline
+
+STATE_HEADER = "# linux_patch_day state 1"
+T1, T2, T3 = "2026-11-01 03:00:00", "2026-11-15 03:00:00", "2026-12-01 03:00:00"
+
+
+def age(host, *paths, mtime=None):
+    """Set the mtime of files below the root, and of their directories."""
+    mtime = ts("2026-01-01 00:00:00") if mtime is None else mtime
+    for path in paths:
+        target = host.root / path.lstrip("/")
+        os.utime(target, (mtime, mtime))
+        os.utime(target.parent, (mtime, mtime))
+
+
+def test_state_file_is_written(apt):
+    apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    before = time.time()
+    apt.run()
+    lines = apt.state.read_text().splitlines()
+    assert lines[0] == STATE_HEADER
+    assert lines[1:] == [f"update|{ts(T1)}|2|1|apt-get -y upgrade"]
+    assert before - 1 <= apt.state.stat().st_mtime <= time.time()
+    assert not list(apt.vardir.glob("linux_patch_day.state.*"))
+
+
+def test_fast_path_outputs_state_file_only(apt):
+    apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    age(apt, "/var/log/apt/history.log")
+    first = apt.run()
+    # changed, but not newer than the state file: not read again
+    apt.write("/var/log/apt/history.log", apt_block(T2, upgrade="b (1, 2)"))
+    age(apt, "/var/log/apt/history.log")
+    assert apt.run().stdout == first.stdout
+    # newer: read again
+    apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="c (1, 2)"))
+    assert [u[0] for u in apt.run().updates] == [str(ts(T3)), str(ts(T1))]
+
+
+def test_deleted_log_keeps_known_runs(apt):
+    apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    apt.run()
+    (apt.root / "var/log/apt/history.log").unlink()
+    run = apt.run()
+    assert [u[0] for u in run.updates] == [str(ts(T1))]
+    # a new log after the deletion adds to the known runs
+    apt.write("/var/log/apt/history.log", apt_block(T2, upgrade="b (1, 2)"))
+    assert [u[0] for u in apt.run().updates] == [str(ts(T2)), str(ts(T1))]
+
+
+def test_empty_log_keeps_known_runs(apt):
+    apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    apt.run()
+    apt.write("/var/log/apt/history.log", "")
+    assert [u[0] for u in apt.run().updates] == [str(ts(T1))]
+
+
+def test_rotated_log_keeps_known_runs(apt):
+    apt.write(
+        "/var/log/apt/history.log",
+        apt_block(T1, upgrade="a (1, 2)") + apt_block(T2, upgrade="b (1, 2)"),
+    )
+    apt.run()
+    # logrotate: history.log -> history.log.1.gz, older archives drop out
+    log = apt.root / "var/log/apt/history.log"
+    apt.write("/var/log/apt/history.log.1.gz", log.read_text())
+    log.unlink()
+    assert [u[0] for u in apt.run().updates] == [str(ts(T2)), str(ts(T1))]
+    (apt.root / "var/log/apt/history.log.1.gz").unlink()
+    apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="c (1, 2)"))
+    assert [u[0] for u in apt.run().updates] == [str(ts(T3)), str(ts(T2)), str(ts(T1))]
+
+
+def test_log_replaces_known_runs_in_the_time_it_covers(apt):
+    cmd = "/usr/bin/unattended-upgrade"
+    apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="a (1, 2)", cmd=cmd))
+    apt.run()
+    apt.write(
+        "/var/log/apt/history.log",
+        apt_block(T3, upgrade="a (1, 2)", cmd=cmd)
+        + apt_block("2026-12-01 03:05:00", upgrade="b (1, 2)", cmd=cmd),
+    )
+    assert apt.run().updates == [[str(ts(T3)), "2", "2", cmd]]
+
+
+def _three_archives(apt):
+    apt.write(
+        "/var/log/apt/history.log.2.gz",
+        apt_block(T1, upgrade="a (1, 2)"),
+        mtime=ts("2026-11-02 00:00:00"),
+    )
+    apt.write(
+        "/var/log/apt/history.log.1.gz",
+        apt_block(T2, upgrade="b (1, 2)"),
+        mtime=ts("2026-11-16 00:00:00"),
+    )
+    apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="c (1, 2)"))
+
+
+def test_only_youngest_archive_is_read_with_a_state_file(apt):
+    apt.state.write_text(STATE_HEADER + "\n")
+    os.utime(apt.state, (0, 0))
+    _three_archives(apt)
+    assert [u[0] for u in apt.run().updates] == [str(ts(T3)), str(ts(T2))]
+
+
+def test_changed_config_reads_all_archives(apt):
+    apt.state.write_text(STATE_HEADER + "\n")
+    os.utime(apt.state, (0, 0))
+    apt.config.write_text("updatecount=10\n")
+    _three_archives(apt)
+    assert [u[0] for u in apt.run().updates] == [str(ts(T3)), str(ts(T2)), str(ts(T1))]
+
+
+def test_defective_state_file_is_replaced(apt):
+    apt.state.write_text("garbage\n\x00\x01|||\n")
+    _three_archives(apt)
+    assert len(apt.run().updates) == 3
+    assert apt.state.read_text().splitlines()[0] == STATE_HEADER
+
+
+def test_invalid_lines_in_state_file_are_dropped(apt):
+    apt.state.write_text(
+        STATE_HEADER
+        + f"\nupdate|{ts(T1)}|2|1|ok\nupdate|x|2|1|bad\nupdate|1|2\nbaseline|y\nnonsense\n"
+    )
+    os.utime(apt.state, (0, 0))
+    apt.write("/var/log/apt/history.log", "")
+    run = apt.run()
+    assert run.updates == [[str(ts(T1)), "2", "1", "ok"]]
+    assert run.baseline is None
+
+
+def test_state_file_not_writable(apt):
+    if os.geteuid() == 0:
+        pytest.skip("root writes everything")
+    apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    apt.vardir.chmod(0o555)
+    try:
+        run = apt.run()
+    finally:
+        apt.vardir.chmod(0o755)
+    assert run.info[:2] == ["apt", "ok"]
+    assert "state" in run.info[2]
+    assert [u[0] for u in run.updates] == [str(ts(T1))]
+
+
+def test_error_keeps_state_file(apt):
+    if os.geteuid() == 0:
+        pytest.skip("root reads everything")
+    log = apt.write("/var/log/apt/history.log", apt_block(T1, upgrade="a (1, 2)"))
+    apt.run()
+    content = apt.state.read_text()
+    log.chmod(0)
+    os.utime(log, None)
+    run = apt.run()
+    assert run.info[1] == "error"
+    assert [u[0] for u in run.updates] == [str(ts(T1))]
+    assert apt.state.read_text() == content
+
+
+def test_baseline_from_dpkg_is_frozen_until_first_run(apt):
+    apt.write("/var/lib/dpkg/info/bash.list", "", mtime=ts("2026-06-01 10:00:00"))
+    apt.write("/var/lib/dpkg/info/curl:amd64.list", "", mtime=ts("2026-07-01 10:00:00"))
+    apt.write("/var/lib/dpkg/info/check-mk-agent.list", "", mtime=ts("2026-08-01 10:00:00"))
+    apt.write("/var/log/apt/history.log", apt_block(T1, install="htop (1)"))
+    run = apt.run()
+    assert run.updates == []
+    assert run.baseline == [str(ts("2026-07-01 10:00:00"))]
+    # a package installed later does not move the estimate
+    apt.write("/var/lib/dpkg/info/htop.list", "")
+    apt.write("/var/log/apt/history.log", apt_block(T2, install="htop (1)"))
+    assert apt.run().baseline == [str(ts("2026-07-01 10:00:00"))]
+    # failed runs neither
+    apt.write("/var/log/apt/history.log", apt_block(T2, upgrade="a (1, 2)", error="x"))
+    assert apt.run().baseline == [str(ts("2026-07-01 10:00:00"))]
+    # the first real run replaces it
+    apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="a (1, 2)"))
+    run = apt.run()
+    assert run.baseline is None
+    assert "baseline" not in apt.state.read_text()
+
+
+def test_baseline_from_rpm(dnf):
+    dnf.tool(
+        "rpm",
+        "#!/bin/sh\nprintf '%s\\n' '1780000000 bash' '1790000000 glibc'"
+        " '1799999999 check-mk-agent'\n",
+    )
+    assert dnf.run().baseline == ["1790000000"]
+
+
+def test_no_baseline_without_package_database(zypp):
+    run = zypp.run()
+    assert run.updates == []
+    assert run.baseline is None
+
+
+def test_dnf_write_ahead_log_counts_as_change(dnf):
+    db = dnf.dnf_db()
+    db.transaction(ts(T1), "update", [("a", UPGRADE)])
+    dnf.run()
+    db.transaction(ts(T2), "update", [("b", UPGRADE)])
+    age(dnf, "/var/lib/dnf/history.sqlite")
+    assert [u[0] for u in dnf.run().updates] == [str(ts(T1))]
+    dnf.write("/var/lib/dnf/history.sqlite-wal", "")
+    assert [u[0] for u in dnf.run().updates] == [str(ts(T2)), str(ts(T1))]
