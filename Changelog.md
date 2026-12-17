@@ -5,6 +5,8 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-17
+
 - HW/SW inventory: date of the last successful patch run below
   Software > Operating system > Patch day
 - Defaults: 10 patch runs instead of 30 (bakery rule and agent plugin
