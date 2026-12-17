@@ -5,7 +5,9 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
-First version (will be 2.5.0).
+## [2.5.0] - 2026-12-17
+
+First version.
 
 - Agent plugin `linux_patch_day.sh` for apt (Ubuntu 20.04+), zypper (SLES
   15/16) and dnf 4 (RHEL, Oracle Linux 8-10): patch runs are runs that
