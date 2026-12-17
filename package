@@ -14,7 +14,7 @@
                 'Supported: Ubuntu 20.04+, SLES 15/16, RHEL and Oracle Linux '
                 '8-10. Includes an agent bakery rule and plugin (bakery API '
                 'v2, Checkmk 2.5).\n',
- 'download_url': '',
+ 'download_url': 'https://github.com/chexma/checkmk_plugin_linux_patchday',
  'files': {'cmk_addons_plugins': ['linux_patch_day/agent_based/linux_patch_day.py',
                                   'linux_patch_day/agents/linux_patch_day.sh',
                                   'linux_patch_day/bakery/linux_patch_day.py',
