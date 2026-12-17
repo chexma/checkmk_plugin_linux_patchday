@@ -2,9 +2,11 @@
 """Tests for section, check and rules of linux_patch_day (all names are fictional)."""
 
 import datetime
+from pathlib import Path
 
 import pytest
 from cmk.agent_based.v2 import Metric, Result, Service, State
+from cmk.bakery.v2_unstable import OS, Plugin, PluginConfig
 from cmk_addons.plugins.linux_patch_day.agent_based import linux_patch_day as plugin
 from cmk_addons.plugins.linux_patch_day.agent_based.linux_patch_day import (
     Section,
@@ -12,6 +14,12 @@ from cmk_addons.plugins.linux_patch_day.agent_based.linux_patch_day import (
     check_linux_patch_day,
     discover_linux_patch_day,
     parse_linux_patch_day,
+)
+from cmk_addons.plugins.linux_patch_day.bakery.linux_patch_day import (
+    Config,
+    Deployment,
+    bakery_plugin_linux_patch_day,
+    get_linux_patch_day_files,
 )
 
 DEFAULT_PARAMS = plugin.check_plugin_linux_patch_day.check_default_parameters
@@ -211,3 +219,55 @@ def test_check_ruleset_form():
     form = rule.parameter_form()
     assert form.elements["levels"].parameter_form.prefill_fixed_levels.value == (30, 90)
     assert DEFAULT_PARAMS == {"levels": ("fixed", (30, 90))}
+
+
+# ------------------------------------------------------------------- bakery
+
+
+def test_bakery_deploys_plugin_and_config():
+    conf = Config.model_validate(
+        {
+            "deployment": (
+                "deploy",
+                {
+                    "updatecount": 20,
+                    "exclude_agent": True,
+                    "exclude": [" linux-", ""],
+                    "interval": 3600.0,
+                },
+            )
+        }
+    )
+    assert list(get_linux_patch_day_files(conf)) == [
+        Plugin(base_os=OS.LINUX, source=Path("linux_patch_day.sh"), interval=3600),
+        PluginConfig(
+            base_os=OS.LINUX,
+            lines=["updatecount=20", "exclude=check-mk-agent", "exclude=linux-"],
+            target=Path("linux_patch_day.cfg"),
+            include_header=True,
+        ),
+    ]
+
+
+def test_bakery_without_exclusions_and_interval():
+    conf = Config.model_validate(
+        {"deployment": ("deploy", {"updatecount": 30, "exclude_agent": False})}
+    )
+    plugin_file, config = get_linux_patch_day_files(conf)
+    assert plugin_file.interval is None
+    assert config.lines == ["updatecount=30"]
+
+
+def test_bakery_do_not_deploy():
+    conf = Config.model_validate({"deployment": ("do_not_deploy", None)})
+    assert list(get_linux_patch_day_files(conf)) == []
+
+
+def test_bakery_rule_form_matches_bakery_config():
+    from cmk_addons.plugins.linux_patch_day.rulesets import agent_config
+
+    rule = agent_config.rule_spec_linux_patch_day_bakery
+    assert rule.name == bakery_plugin_linux_patch_day.name
+    deploy = rule.parameter_form().elements["deployment"].parameter_form.elements[0]
+    assert set(deploy.parameter_form.elements) == set(Deployment.model_fields)
+    assert deploy.parameter_form.elements["exclude_agent"].parameter_form.prefill.value
