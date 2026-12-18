@@ -5,6 +5,17 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-18
+
+- HW/SW inventory: Patchday > Last Update is stored as text instead of epoch,
+  so exports and the REST API show the date as it is. New rule "Linux patch
+  day inventory" for the format: ISO (default, `2026-12-31 23:59:59`), German,
+  US or British. Views sort the column as text, chronologically only with ISO.
+  Hosts inventoried with 2.5.4/2.5.5 keep the epoch until their next
+  inventory run; until then views sorted by this column fail with an error
+- View "Patchday of Linux hosts": columns kernel version and kernel
+  architecture added, version removed (it is in the table Operating system)
+
 ## [2.5.5] - 2026-12-18
 
 First version.

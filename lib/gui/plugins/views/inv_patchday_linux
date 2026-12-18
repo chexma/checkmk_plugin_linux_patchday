@@ -7,7 +7,7 @@
                         'description': 'Last successful patch update of all '
                                        'linux hosts from the HW/SW inventory '
                                        '(Software > Operating system > '
-                                       'Patchday), oldest first.',
+                                       'Patchday).',
                         'force_checkboxes': False,
                         'group_painters': [],
                         'hidden': False,
@@ -39,7 +39,14 @@
                                       'column_type': 'column',
                                       'join_value': None,
                                       'link_spec': None,
-                                      'name': 'inv_software_os_version',
+                                      'name': 'inv_software_os_kernel_version',
+                                      'parameters': {},
+                                      'tooltip': None},
+                                     {'column_title': None,
+                                      'column_type': 'column',
+                                      'join_value': None,
+                                      'link_spec': None,
+                                      'name': 'inv_software_os_arch',
                                       'parameters': {},
                                       'tooltip': None},
                                      {'column_title': None,

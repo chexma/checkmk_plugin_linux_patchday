@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from cmk.agent_based.v2 import Attributes, Metric, Result, Service, State
 from cmk.bakery.v2_unstable import OS, Plugin, PluginConfig
+from cmk.inventory_ui.v1_unstable import TextField
 from cmk_addons.plugins.linux_patch_day.agent_based import linux_patch_day as plugin
 from cmk_addons.plugins.linux_patch_day.agent_based.linux_patch_day import (
     Section,
@@ -228,8 +229,11 @@ def test_check_ruleset_form():
 PATCHDAY_PATH = ["software", "os", "patchday"]
 
 
-def inventory(section):
-    return list(inventory_linux_patch_day(section))
+INVENTORY_DEFAULTS = plugin.inventory_plugin_linux_patch_day.inventory_default_parameters
+
+
+def inventory(section, params=None):
+    return list(inventory_linux_patch_day({**INVENTORY_DEFAULTS, **(params or {})}, section))
 
 
 def test_inventory_has_only_the_last_successful_run():
@@ -242,16 +246,40 @@ def test_inventory_has_only_the_last_successful_run():
     assert inventory(section) == [
         Attributes(
             path=PATCHDAY_PATH,
-            inventory_attributes={"last_update": epoch("2026-12-10 03:00")},
+            inventory_attributes={"last_update": "2026-12-10 03:00:00"},
         )
     ]
 
 
-def test_inventory_plugin_has_no_parameters():
-    inv = plugin.inventory_plugin_linux_patch_day
-    assert not inv.inventory_default_parameters
-    assert inv.inventory_ruleset_name is None
-    assert not hasattr(plugin, "DATE_FORMATS")
+@pytest.mark.parametrize(
+    "date_format, text",
+    [
+        ("german", "10.12.2026 15:04:05"),
+        ("iso", "2026-12-10 15:04:05"),
+        ("us", "12/10/2026 15:04:05"),
+        ("british", "10/12/2026 15:04:05"),
+        ("unknown", "2026-12-10 15:04:05"),
+    ],
+)
+def test_inventory_date_formats(date_format, text):
+    stamp = epoch("2026-12-10 15:04") + 5
+    section = parse(f"info|apt|ok|\nupdate|{stamp}|2|1|apt-get upgrade\n")
+    (attributes,) = inventory(section, {"date_format": date_format})
+    assert attributes.inventory_attributes == {"last_update": text}
+
+
+def test_inventory_default_is_iso():
+    assert INVENTORY_DEFAULTS == {"date_format": "iso"}
+
+
+def test_inventory_ruleset_offers_all_formats():
+    from cmk_addons.plugins.linux_patch_day.rulesets import inventory as inventory_rules
+
+    rule = inventory_rules.rule_spec_linux_patch_day_inventory
+    assert rule.name == plugin.inventory_plugin_linux_patch_day.inventory_ruleset_name
+    choice = rule.parameter_form().elements["date_format"].parameter_form
+    assert {e.name for e in choice.elements} == set(plugin.DATE_FORMATS)
+    assert choice.prefill.value == "iso"
 
 
 @pytest.mark.parametrize(
@@ -302,10 +330,9 @@ def test_patchday_node():
     node = patchday.node_software_os_patchday
     assert list(node.path) == PATCHDAY_PATH
     assert set(node.attributes) == {"last_update"}
-    assert node.attributes["last_update"].title.localize(lambda x: x) == "Last Update"
-    assert node.attributes["last_update"].render(epoch("2026-12-10 15:04") + 5) == (
-        "10.12.2026 15:04:05"
-    )
+    field = node.attributes["last_update"]
+    assert isinstance(field, TextField)  # the plugins store formatted text
+    assert field.title.localize(lambda x: x) == "Last Update"
 
 
 def test_patchday_node_is_not_a_builtin_node():
