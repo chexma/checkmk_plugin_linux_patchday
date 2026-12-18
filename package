@@ -13,7 +13,7 @@
                 'last successful patch run (node Software > Operating system > '
                 'Patchday), with the view "Patchday of Linux hosts".\n'
                 '\n'
-                'Supported: Ubuntu 20.04+, SLES 15/16, RHEL and Oracle Linux '
+                'Supported: Ubuntu 18.04+, SLES 15/16, RHEL and Oracle Linux '
                 '8-10. Includes an agent bakery rule and plugin (bakery API '
                 'v2, Checkmk 2.5).\n',
  'download_url': 'https://github.com/chexma/checkmk_plugin_linux_patchday',

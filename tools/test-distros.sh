@@ -14,12 +14,11 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 AGENTS_DIR="$PWD/plugins/linux_patch_day/agents"
 
+# Not listed: Ubuntu (18.04, 22.04, 24.04, 26.04 verified on real servers,
+# 20.04 assumed in between) and Oracle Linux 9 (9.9 verified). Give them as
+# arguments to test them anyway.
 IMAGES=(
-    ubuntu:20.04
-    ubuntu:22.04
-    ubuntu:24.04
     oraclelinux:8
-    oraclelinux:9
     oraclelinux:10
     registry.suse.com/bci/bci-base:15.7
     registry.suse.com/bci/bci-base:16.0

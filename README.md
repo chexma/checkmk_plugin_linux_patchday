@@ -9,8 +9,9 @@ Patchday  Last updates installed at 12 Dec 2026 - updates shown since 03 Sep 202
           - 14 updates installed - 0 updates with problems, Newest Update: 5.0 d
 ```
 
-Checkmk 2.5 only (agent bakery API v2). Supported hosts: Ubuntu 20.04 and
-later, SLES 15/16, Red Hat Enterprise Linux and Oracle Linux 8 to 10.
+Checkmk 2.5 only (agent bakery API v2). Supported hosts: Ubuntu 18.04 and
+later, SLES 15/16, Red Hat Enterprise Linux and Oracle Linux 8 to 10. Tested
+on real servers: Ubuntu 18.04, 22.04, 24.04, 26.04 and Oracle Linux 9.9.
 
 ## What counts as a patch run
 
@@ -45,7 +46,7 @@ views sort it chronologically. Hosts without a successful run get no entry.
 The package ships the view **Patchday of Linux hosts** (Monitor > HW/SW
 Inventory): host, operating system, version and last successful update, oldest
 first. The column *Last Update* (and its filter) can also be used
-in own views. windows_patch_day 2.3.9 writes the same node for Windows hosts.
+in own views. windows_patch_day 2.3.10 writes the same node for Windows hosts.
 
 ## Rotated and deleted logs
 
