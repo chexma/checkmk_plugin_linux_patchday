@@ -5,6 +5,8 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-18
+
 - HW/SW inventory: the last successful patch run moves into an own node
   Software > Operating system > Patchday ("Last successful update"), stored
   as epoch and shown as date and time (31.12.2026 23:59:59, server time), so
