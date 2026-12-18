@@ -5,6 +5,10 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- HW/SW inventory: the last successful patch run is stored as readable date
+  and time instead of epoch, by default German (31.12.2026 23:59:59). New
+  rule "Linux patch day inventory" for ISO, US or British format
+
 ## [2.5.1] - 2026-12-17
 
 - HW/SW inventory: date of the last successful patch run below

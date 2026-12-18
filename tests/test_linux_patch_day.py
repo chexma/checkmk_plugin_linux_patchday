@@ -225,6 +225,13 @@ def test_check_ruleset_form():
 # ---------------------------------------------------------------- inventory
 
 
+INVENTORY_DEFAULTS = plugin.inventory_plugin_linux_patch_day.inventory_default_parameters
+
+
+def inventory(section, params=None):
+    return list(inventory_linux_patch_day({**INVENTORY_DEFAULTS, **(params or {})}, section))
+
+
 def test_inventory_has_only_the_last_successful_run():
     # newest run failed, the one before succeeded with errors
     section = parse(
@@ -232,12 +239,43 @@ def test_inventory_has_only_the_last_successful_run():
         f"update|{epoch('2026-12-10 03:00')}|3|2|dnf update\n"
         f"update|{epoch('2026-12-01 03:00')}|2|2|dnf update\n"
     )
-    assert list(inventory_linux_patch_day(section)) == [
+    assert inventory(section) == [
         Attributes(
             path=["software", "os", "patch_day"],
-            inventory_attributes={"last_successful": epoch("2026-12-10 03:00")},
+            inventory_attributes={"last_successful": "10.12.2026 03:00:00"},
         )
     ]
+
+
+@pytest.mark.parametrize(
+    "date_format, text",
+    [
+        ("german", "10.12.2026 15:04:05"),
+        ("iso", "2026-12-10 15:04:05"),
+        ("us", "12/10/2026 15:04:05"),
+        ("british", "10/12/2026 15:04:05"),
+        ("unknown", "10.12.2026 15:04:05"),
+    ],
+)
+def test_inventory_date_formats(date_format, text):
+    stamp = epoch("2026-12-10 15:04") + 5
+    section = parse(f"info|apt|ok|\nupdate|{stamp}|2|1|apt-get upgrade\n")
+    (attributes,) = inventory(section, {"date_format": date_format})
+    assert attributes.inventory_attributes == {"last_successful": text}
+
+
+def test_inventory_default_is_german():
+    assert INVENTORY_DEFAULTS == {"date_format": "german"}
+
+
+def test_inventory_ruleset_offers_all_formats():
+    from cmk_addons.plugins.linux_patch_day.rulesets import inventory as inventory_rules
+
+    rule = inventory_rules.rule_spec_linux_patch_day_inventory
+    assert rule.name == plugin.inventory_plugin_linux_patch_day.inventory_ruleset_name
+    choice = rule.parameter_form().elements["date_format"].parameter_form
+    assert {e.name for e in choice.elements} == set(plugin.DATE_FORMATS)
+    assert choice.prefill.value == "german"
 
 
 @pytest.mark.parametrize(
@@ -251,7 +289,7 @@ def test_inventory_has_only_the_last_successful_run():
 )
 def test_no_inventory_without_successful_run(output):
     # neither the estimate nor failed runs are a patch run
-    assert list(inventory_linux_patch_day(parse(output))) == []
+    assert inventory(parse(output)) == []
 
 
 def test_inventory_ui_node_matches_inventory():
@@ -260,8 +298,9 @@ def test_inventory_ui_node_matches_inventory():
     node = ui.node_linux_patch_day
     assert list(node.path) == ["software", "os", "patch_day"]
     assert set(node.attributes) == {"last_successful"}
-    rendered = node.attributes["last_successful"].render(epoch("2026-12-10 03:00"))
-    assert rendered == "2026-12-10"
+    assert node.attributes["last_successful"].render("10.12.2026 03:00:00") == (
+        "10.12.2026 03:00:00"
+    )
 
 
 # ------------------------------------------------------------------- bakery

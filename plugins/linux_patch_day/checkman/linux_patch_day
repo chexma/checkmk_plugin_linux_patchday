@@ -39,7 +39,10 @@ description:
 
  The HW/SW inventory gets the start of the last successful patch run below
  {Software > Operating system > Patch day} (attribute {Last successful patch
- run}); the estimate and failed runs are not inventorized.
+ run}) as text in the local time of the Checkmk server, by default in the
+ German format {31.12.2026 23:59:59}. The rule {Linux patch day inventory}
+ selects another format (ISO, US, British). The estimate and failed runs are
+ not inventorized.
 
  The check is {UNKNOWN} if the history cannot be read and nothing is known
  from earlier, or if there is neither a patch run nor a package database.
