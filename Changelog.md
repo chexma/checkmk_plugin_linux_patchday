@@ -5,6 +5,8 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-18
+
 - HW/SW inventory: the last successful patch run moves directly into
   Software > Operating system (key `last_update`, shown as "Last Update");
   the sub-node "Patch day" and its display definition are gone. Views or
