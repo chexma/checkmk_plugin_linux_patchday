@@ -5,6 +5,8 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-18
+
 - HW/SW inventory: the attribute in the node Patchday is titled "Last Update"
   again (was "Last successful update" in 2.5.4); key and value unchanged
 
