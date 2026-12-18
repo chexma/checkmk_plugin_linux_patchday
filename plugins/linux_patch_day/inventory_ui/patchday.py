@@ -21,6 +21,6 @@ node_software_os_patchday = Node(
     path=["software", "os", "patchday"],
     title=Title("Patchday"),
     attributes={
-        "last_update": NumberField(Title("Last successful update"), render=_render_date_time),
+        "last_update": NumberField(Title("Last Update"), render=_render_date_time),
     },
 )

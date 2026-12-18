@@ -302,6 +302,7 @@ def test_patchday_node():
     node = patchday.node_software_os_patchday
     assert list(node.path) == PATCHDAY_PATH
     assert set(node.attributes) == {"last_update"}
+    assert node.attributes["last_update"].title.localize(lambda x: x) == "Last Update"
     assert node.attributes["last_update"].render(epoch("2026-12-10 15:04") + 5) == (
         "10.12.2026 15:04:05"
     )
