@@ -37,8 +37,8 @@ A run of the package manager that upgraded at least one installed package.
 
 In addition to the service, the date and time of the last successful patch
 run (the run the age counts from) goes into the inventory:
-*Software > Operating system > Patch day > Last successful patch run*
-(path `software.os.patch_day`, key `last_successful`). It is stored as
+*Software > Operating system > Last Update*, next to Vendor and Type
+(path `software.os`, key `last_update`). It is stored as
 readable text in the local time of the Checkmk server, so exports and the
 inventory API show it as it is. Hosts without a successful run get no entry.
 

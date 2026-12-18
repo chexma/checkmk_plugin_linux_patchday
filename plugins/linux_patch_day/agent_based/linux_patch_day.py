@@ -211,9 +211,12 @@ def inventory_linux_patch_day(params: Mapping[str, Any], section: Section) -> In
     date_format = DATE_FORMATS.get(
         str(params.get("date_format")), DATE_FORMATS[DEFAULT_DATE_FORMAT]
     )
+    # Directly in the built-in node "Operating system", next to vendor and type. The
+    # key must not be one that built-in plugins write there (they would overwrite
+    # each other); without a display hint the GUI titles it "Last Update".
     yield Attributes(
-        path=["software", "os", "patch_day"],
-        inventory_attributes={"last_successful": _local(max(patched)).strftime(date_format)},
+        path=["software", "os"],
+        inventory_attributes={"last_update": _local(max(patched)).strftime(date_format)},
     )
 
 

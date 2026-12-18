@@ -37,12 +37,12 @@ description:
  (default: {WARN} at 30, {CRIT} at 90 days) and reported as metric {days}.
  Failed or aborted runs are listed as problems but do not reset the age.
 
- The HW/SW inventory gets the start of the last successful patch run below
- {Software > Operating system > Patch day} (attribute {Last successful patch
- run}) as text in the local time of the Checkmk server, by default in the
- German format {31.12.2026 23:59:59}. The rule {Linux patch day inventory}
- selects another format (ISO, US, British). The estimate and failed runs are
- not inventorized.
+ The HW/SW inventory gets the start of the last successful patch run in the
+ node {Software > Operating system}, next to vendor and type (attribute
+ {Last Update}, key {last_update}), as text in the local time of the Checkmk
+ server, by default in the German format {31.12.2026 23:59:59}. The rule
+ {Linux patch day inventory} selects another format (ISO, US, British). The
+ estimate and failed runs are not inventorized.
 
  The check is {UNKNOWN} if the history cannot be read and nothing is known
  from earlier, or if there is neither a patch run nor a package database.

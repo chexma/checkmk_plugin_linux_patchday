@@ -5,6 +5,11 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- HW/SW inventory: the last successful patch run moves directly into
+  Software > Operating system (key `last_update`, shown as "Last Update");
+  the sub-node "Patch day" and its display definition are gone. Views or
+  filters on the old attribute need the new one
+
 ## [2.5.2] - 2026-12-18
 
 - HW/SW inventory: the last successful patch run is stored as readable date

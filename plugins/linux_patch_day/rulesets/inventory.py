@@ -16,9 +16,9 @@ def _parameter_form() -> Dictionary:
     return Dictionary(
         help_text=Help(
             "Format of the date and time of the last successful patch run in the HW/SW "
-            "inventory (Software > Operating system > Patch day). The time is the local "
-            "time of the Checkmk server. Without a rule the German format is used. "
-            "Only the ISO format sorts chronologically as text."
+            "inventory (Software > Operating system > Last Update). The time is the "
+            "local time of the Checkmk server. Without a rule the German format is "
+            "used. Only the ISO format sorts chronologically as text."
         ),
         elements={
             "date_format": DictElement(

@@ -20,7 +20,6 @@
                                   'linux_patch_day/agents/linux_patch_day.sh',
                                   'linux_patch_day/bakery/linux_patch_day.py',
                                   'linux_patch_day/checkman/linux_patch_day',
-                                  'linux_patch_day/inventory_ui/linux_patch_day.py',
                                   'linux_patch_day/rulesets/agent_config.py',
                                   'linux_patch_day/rulesets/inventory.py',
                                   'linux_patch_day/rulesets/linux_patch_day.py']},

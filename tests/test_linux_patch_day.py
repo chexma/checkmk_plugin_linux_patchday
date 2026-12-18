@@ -241,8 +241,8 @@ def test_inventory_has_only_the_last_successful_run():
     )
     assert inventory(section) == [
         Attributes(
-            path=["software", "os", "patch_day"],
-            inventory_attributes={"last_successful": "10.12.2026 03:00:00"},
+            path=["software", "os"],
+            inventory_attributes={"last_update": "10.12.2026 03:00:00"},
         )
     ]
 
@@ -261,7 +261,7 @@ def test_inventory_date_formats(date_format, text):
     stamp = epoch("2026-12-10 15:04") + 5
     section = parse(f"info|apt|ok|\nupdate|{stamp}|2|1|apt-get upgrade\n")
     (attributes,) = inventory(section, {"date_format": date_format})
-    assert attributes.inventory_attributes == {"last_successful": text}
+    assert attributes.inventory_attributes == {"last_update": text}
 
 
 def test_inventory_default_is_german():
@@ -292,15 +292,40 @@ def test_no_inventory_without_successful_run(output):
     assert inventory(parse(output)) == []
 
 
-def test_inventory_ui_node_matches_inventory():
-    from cmk_addons.plugins.linux_patch_day.inventory_ui import linux_patch_day as ui
+# Keys that built-in plugins write to software.os (lnx_distro, lnx_uname, win_os,
+# suseconnect, ...): the same key from two plugins overwrites silently.
+BUILTIN_OS_KEYS = {
+    "name",
+    "version",
+    "vendor",
+    "type",
+    "install_date",
+    "kernel_version",
+    "arch",
+    "service_pack",
+    "build",
+    "code_name",
+    "License Begin",
+    "License Expiration",
+    "Registration Code",
+    "Registration Status",
+    "Subscription Status",
+    "Subscription Type",
+}
 
-    node = ui.node_linux_patch_day
-    assert list(node.path) == ["software", "os", "patch_day"]
-    assert set(node.attributes) == {"last_successful"}
-    assert node.attributes["last_successful"].render("10.12.2026 03:00:00") == (
-        "10.12.2026 03:00:00"
-    )
+
+def test_inventory_key_does_not_collide_with_builtin_keys():
+    section = parse(f"info|apt|ok|\nupdate|{epoch('2026-12-10 03:00')}|2|1|apt-get upgrade\n")
+    (attributes,) = inventory(section)
+    assert list(attributes.path) == ["software", "os"]
+    assert not set(attributes.inventory_attributes) & BUILTIN_OS_KEYS
+
+
+def test_no_inventory_ui_node_for_the_builtin_os_node():
+    # The GUI keeps only the first node per path: an own node for software.os
+    # could replace the built-in one (titles of vendor, type, ...).
+    ui_dir = Path(plugin.__file__).parent.parent / "inventory_ui"
+    assert not ui_dir.exists() or not any(ui_dir.glob("*.py"))
 
 
 # ------------------------------------------------------------------- bakery
