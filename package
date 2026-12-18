@@ -10,7 +10,8 @@
                 'on the host, so rotated or deleted logs lose nothing. Failed '
                 'runs are listed as problems but do not reset the age. Default '
                 'levels 30/90 days. The HW/SW inventory gets the date of the '
-                'last successful patch run.\n'
+                'last successful patch run (node Software > Operating system > '
+                'Patchday), with the view "Patchday of Linux hosts".\n'
                 '\n'
                 'Supported: Ubuntu 20.04+, SLES 15/16, RHEL and Oracle Linux '
                 '8-10. Includes an agent bakery rule and plugin (bakery API '
@@ -20,9 +21,10 @@
                                   'linux_patch_day/agents/linux_patch_day.sh',
                                   'linux_patch_day/bakery/linux_patch_day.py',
                                   'linux_patch_day/checkman/linux_patch_day',
+                                  'linux_patch_day/inventory_ui/patchday.py',
                                   'linux_patch_day/rulesets/agent_config.py',
-                                  'linux_patch_day/rulesets/inventory.py',
-                                  'linux_patch_day/rulesets/linux_patch_day.py']},
+                                  'linux_patch_day/rulesets/linux_patch_day.py'],
+           'gui': ['views/inv_patchday_linux']},
  'name': 'linux_patch_day',
  'title': 'Linux patch day',
  'version': '2.5.3',

@@ -225,11 +225,11 @@ def test_check_ruleset_form():
 # ---------------------------------------------------------------- inventory
 
 
-INVENTORY_DEFAULTS = plugin.inventory_plugin_linux_patch_day.inventory_default_parameters
+PATCHDAY_PATH = ["software", "os", "patchday"]
 
 
-def inventory(section, params=None):
-    return list(inventory_linux_patch_day({**INVENTORY_DEFAULTS, **(params or {})}, section))
+def inventory(section):
+    return list(inventory_linux_patch_day(section))
 
 
 def test_inventory_has_only_the_last_successful_run():
@@ -241,41 +241,17 @@ def test_inventory_has_only_the_last_successful_run():
     )
     assert inventory(section) == [
         Attributes(
-            path=["software", "os"],
-            inventory_attributes={"last_update": "10.12.2026 03:00:00"},
+            path=PATCHDAY_PATH,
+            inventory_attributes={"last_update": epoch("2026-12-10 03:00")},
         )
     ]
 
 
-@pytest.mark.parametrize(
-    "date_format, text",
-    [
-        ("german", "10.12.2026 15:04:05"),
-        ("iso", "2026-12-10 15:04:05"),
-        ("us", "12/10/2026 15:04:05"),
-        ("british", "10/12/2026 15:04:05"),
-        ("unknown", "10.12.2026 15:04:05"),
-    ],
-)
-def test_inventory_date_formats(date_format, text):
-    stamp = epoch("2026-12-10 15:04") + 5
-    section = parse(f"info|apt|ok|\nupdate|{stamp}|2|1|apt-get upgrade\n")
-    (attributes,) = inventory(section, {"date_format": date_format})
-    assert attributes.inventory_attributes == {"last_update": text}
-
-
-def test_inventory_default_is_german():
-    assert INVENTORY_DEFAULTS == {"date_format": "german"}
-
-
-def test_inventory_ruleset_offers_all_formats():
-    from cmk_addons.plugins.linux_patch_day.rulesets import inventory as inventory_rules
-
-    rule = inventory_rules.rule_spec_linux_patch_day_inventory
-    assert rule.name == plugin.inventory_plugin_linux_patch_day.inventory_ruleset_name
-    choice = rule.parameter_form().elements["date_format"].parameter_form
-    assert {e.name for e in choice.elements} == set(plugin.DATE_FORMATS)
-    assert choice.prefill.value == "german"
+def test_inventory_plugin_has_no_parameters():
+    inv = plugin.inventory_plugin_linux_patch_day
+    assert not inv.inventory_default_parameters
+    assert inv.inventory_ruleset_name is None
+    assert not hasattr(plugin, "DATE_FORMATS")
 
 
 @pytest.mark.parametrize(
@@ -292,40 +268,55 @@ def test_no_inventory_without_successful_run(output):
     assert inventory(parse(output)) == []
 
 
-# Keys that built-in plugins write to software.os (lnx_distro, lnx_uname, win_os,
-# suseconnect, ...): the same key from two plugins overwrites silently.
-BUILTIN_OS_KEYS = {
-    "name",
-    "version",
-    "vendor",
-    "type",
-    "install_date",
-    "kernel_version",
-    "arch",
-    "service_pack",
-    "build",
-    "code_name",
-    "License Begin",
-    "License Expiration",
-    "Registration Code",
-    "Registration Status",
-    "Subscription Status",
-    "Subscription Type",
-}
-
-
-def test_inventory_key_does_not_collide_with_builtin_keys():
+def test_nothing_written_to_the_builtin_os_node():
     section = parse(f"info|apt|ok|\nupdate|{epoch('2026-12-10 03:00')}|2|1|apt-get upgrade\n")
-    (attributes,) = inventory(section)
-    assert list(attributes.path) == ["software", "os"]
-    assert not set(attributes.inventory_attributes) & BUILTIN_OS_KEYS
+    assert all(list(a.path) == PATCHDAY_PATH for a in inventory(section))
 
 
-def test_no_inventory_ui_node_for_the_builtin_os_node():
-    # The GUI keeps only the first node per path: an own node for software.os
-    # could replace the built-in one (titles of vendor, type, ...).
+# ------------------------------------------------------------- inventory_ui
+
+
+def _builtin_node_paths():
+    # namespace packages without __init__.py: walk the directories instead of pkgutil
+    import importlib
+
+    import cmk.plugins
+
+    paths = set()
+    for root in map(Path, cmk.plugins.__path__):
+        for file in sorted(root.glob("*/inventory_ui/*.py")):
+            if file.name.startswith("_"):
+                continue
+            module = importlib.import_module(
+                f"cmk.plugins.{file.parent.parent.name}.inventory_ui.{file.stem}"
+            )
+            for name, value in vars(module).items():
+                if name.startswith("node_"):
+                    paths.add(tuple(value.path))
+    return paths
+
+
+def test_patchday_node():
+    from cmk_addons.plugins.linux_patch_day.inventory_ui import patchday
+
+    node = patchday.node_software_os_patchday
+    assert list(node.path) == PATCHDAY_PATH
+    assert set(node.attributes) == {"last_update"}
+    assert node.attributes["last_update"].render(epoch("2026-12-10 15:04") + 5) == (
+        "10.12.2026 15:04:05"
+    )
+
+
+def test_patchday_node_is_not_a_builtin_node():
+    # the GUI keeps only the first node per path: never redefine a Checkmk node
+    builtin = _builtin_node_paths()
+    assert ("software", "os") in builtin  # the scan works
+    assert tuple(PATCHDAY_PATH) not in builtin
+
+
+def test_only_the_patchday_node_is_defined():
     ui_dir = Path(plugin.__file__).parent.parent / "inventory_ui"
-    assert not ui_dir.exists() or not any(ui_dir.glob("*.py"))
+    assert sorted(p.name for p in ui_dir.glob("*.py")) == ["patchday.py"]
 
 
 # ------------------------------------------------------------------- bakery

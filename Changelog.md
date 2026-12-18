@@ -5,6 +5,15 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- HW/SW inventory: the last successful patch run moves into an own node
+  Software > Operating system > Patchday ("Last successful update"), stored
+  as epoch and shown as date and time (31.12.2026 23:59:59, server time), so
+  it can be used as a sortable column and filter in views. The attribute
+  "Last Update" in Operating system is gone
+- New view "Patchday of Linux hosts" (Monitor > HW/SW Inventory)
+- The rule "Linux patch day inventory" (date format) is gone: the GUI renders
+  the date. Existing rules of it can be deleted
+
 ## [2.5.3] - 2026-12-18
 
 - HW/SW inventory: the last successful patch run moves directly into

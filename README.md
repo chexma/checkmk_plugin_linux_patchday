@@ -36,16 +36,16 @@ A run of the package manager that upgraded at least one installed package.
 ## HW/SW inventory
 
 In addition to the service, the date and time of the last successful patch
-run (the run the age counts from) goes into the inventory:
-*Software > Operating system > Last Update*, next to Vendor and Type
-(path `software.os`, key `last_update`). It is stored as
-readable text in the local time of the Checkmk server, so exports and the
-inventory API show it as it is. Hosts without a successful run get no entry.
+run (the run the age counts from) goes into the inventory, in an own node
+*Software > Operating system > Patchday*, attribute *Last successful update*
+(path `software.os.patchday`, key `last_update`). The value is stored as epoch
+and shown as `31.12.2026 23:59:59` in the local time of the Checkmk server, so
+views sort it chronologically. Hosts without a successful run get no entry.
 
-Format: German `31.12.2026 23:59:59` by default; the rule **Linux patch day
-inventory** (Setup > HW/SW inventory rules) selects ISO `2026-12-31 23:59:59`,
-US `12/31/2026 23:59:59` or British `31/12/2026 23:59:59`. Only ISO sorts
-chronologically as text.
+The package ships the view **Patchday of Linux hosts** (Monitor > HW/SW
+Inventory): host, operating system, version and last successful update, oldest
+first. The column *Last successful update* (and its filter) can also be used
+in own views. windows_patch_day 2.3.9 writes the same node for Windows hosts.
 
 ## Rotated and deleted logs
 

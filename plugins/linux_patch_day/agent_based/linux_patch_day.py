@@ -189,40 +189,23 @@ check_plugin_linux_patch_day = CheckPlugin(
 )
 
 
-# Date formats of the inventory entry (rule "Linux patch day inventory"). Numbers
-# only: month names would depend on the locale of the Checkmk server.
-DATE_FORMATS = {
-    "german": "%d.%m.%Y %H:%M:%S",
-    "iso": "%Y-%m-%d %H:%M:%S",
-    "us": "%m/%d/%Y %H:%M:%S",
-    "british": "%d/%m/%Y %H:%M:%S",
-}
-DEFAULT_DATE_FORMAT = "german"
-
-
-def inventory_linux_patch_day(params: Mapping[str, Any], section: Section) -> InventoryResult:
+def inventory_linux_patch_day(section: Section) -> InventoryResult:
     """Only the start of the last run that upgraded packages (the same run the age
     of the service counts from); nothing for the estimate or failed runs. Stored as
-    readable text in the local time of the Checkmk server, in the format of the
-    rule, so exports and the inventory API show it as it is."""
+    epoch, so views sort it chronologically; the node "Patchday" of this package
+    (inventory_ui/patchday.py) renders it as date and time."""
     patched = [u.epoch for u in section.updates if u.result in PATCHED]
     if not patched:
         return
-    date_format = DATE_FORMATS.get(
-        str(params.get("date_format")), DATE_FORMATS[DEFAULT_DATE_FORMAT]
-    )
-    # Directly in the built-in node "Operating system", next to vendor and type. The
-    # key must not be one that built-in plugins write there (they would overwrite
-    # each other); without a display hint the GUI titles it "Last Update".
+    # Own node below "Operating system": software.os itself is defined by Checkmk,
+    # attributes there without a display hint cannot be used in views.
     yield Attributes(
-        path=["software", "os"],
-        inventory_attributes={"last_update": _local(max(patched)).strftime(date_format)},
+        path=["software", "os", "patchday"],
+        inventory_attributes={"last_update": max(patched)},
     )
 
 
 inventory_plugin_linux_patch_day = InventoryPlugin(
     name="linux_patch_day",
     inventory_function=inventory_linux_patch_day,
-    inventory_default_parameters={"date_format": DEFAULT_DATE_FORMAT},
-    inventory_ruleset_name="linux_patch_day_inventory",
 )
