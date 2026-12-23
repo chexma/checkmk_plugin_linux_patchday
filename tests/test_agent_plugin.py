@@ -655,6 +655,30 @@ def _three_archives(apt):
     apt.write("/var/log/apt/history.log", apt_block(T3, upgrade="c (1, 2)"))
 
 
+def test_known_run_in_the_first_second_of_a_new_log_is_kept(zypp):
+    # seen on Leap 16.0: zypper up, log deleted, the next zypper run in the same second
+    t1 = "2026-12-01 03:00:00"
+    zypp.write("/var/log/zypp/history", zypp_command(t1, ["zypper", "up"]) + zypp_install(t1, "a"))
+    zypp.run()
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "rm", "b"]) + f"{t1}|remove |b|1|x86_64|root@srv01|\n",
+    )
+    assert zypp.run().updates == [[str(ts(t1)), "2", "1", "zypper up"]]
+
+
+def test_known_run_still_in_the_log_is_not_doubled(zypp):
+    t1 = "2026-12-01 03:00:00"
+    zypp.write("/var/log/zypp/history", zypp_command(t1, ["zypper", "up"]) + zypp_install(t1, "a"))
+    zypp.run()
+    age(zypp, "/var/log/zypp/history")
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "up"]) + zypp_install(t1, "a") + zypp_install(t1, "b"),
+    )
+    assert zypp.run().updates == [[str(ts(t1)), "2", "2", "zypper up"]]
+
+
 def test_only_youngest_archive_is_read_with_a_state_file(apt):
     apt.state.write_text(STATE_HEADER + "\n")
     os.utime(apt.state, (0, 0))

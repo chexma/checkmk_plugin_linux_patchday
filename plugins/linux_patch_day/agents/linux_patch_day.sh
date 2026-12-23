@@ -412,7 +412,9 @@ write_state() {
     note "cannot write state file $STATE_FILE"
 }
 
-# Known runs older than the time the log covers, plus the runs from the log
+# Known runs older than the time the log covers, plus the runs from the log.
+# A known run in the first second of the log is kept if the log does not have
+# it (same start and command): a new log can start in the second a run began.
 combine() {
     local cover
     cover=$(awk -F'|' '$1 == "cover" && (min == "" || $2 < min) { min = $2 } END { print min }' \
@@ -420,8 +422,10 @@ combine() {
     {
         grep '^run|' "$WORK/runs"
         awk -F'|' -v cover="$cover" '
-            $1 == "update" && (cover == "" || $2 < cover) { sub(/^update/, "run"); print }' \
-            "$WORK/state"
+            FILENAME == ARGV[1] { if ($1 == "run") logged[$2 "|" $5] = 1; next }
+            $1 == "update" && (cover == "" || $2 < cover ||
+                ($2 == cover && !(($2 "|" $5) in logged))) { sub(/^update/, "run"); print }' \
+            "$WORK/runs" "$WORK/state"
     } | finish_runs
 }
 

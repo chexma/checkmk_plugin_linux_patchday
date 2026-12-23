@@ -11,6 +11,9 @@ and the release tags `v<version>`.
   `patch`, `dup`, `dist-upgrade`, patches installed with `zypper in -t patch`
   or `patch:<name>` (SUSE Manager), and updates by YaST or PackageKit. The state file of SUSE
   hosts is rebuilt once from all zypp history archives
+- A known run that started in the same second as the first entry of a new
+  or rotated history log was dropped from the state file. It is kept now,
+  unless the log has it itself
 
 ## [2.5.7] - 2026-12-23
 
