@@ -1,11 +1,13 @@
-# Claude Code: only shared project settings are tracked. Login, history and
-# memory live in the "checkmk-claude-config" Docker volume, not here; the
-# patterns below are a safety net in case something lands here anyway.
-/.claude/*
-!/.claude/settings.json
-!/.claude/hooks/
-# Plugin-specific Claude instructions stay private (see README)
+# Only the plugin and what CI needs are tracked: Claude Code, template
+# instructions and local tool settings stay local
+/.claude/
+/CLAUDE.md
 CLAUDE.local.md
+/pyproject.toml
+/.flake8
+/.gitattributes
+.gitkeep
+/tools/
 
 # Scratch space (test data, agent output; not linked into the site)
 /temp/
