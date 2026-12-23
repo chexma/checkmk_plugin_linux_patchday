@@ -5,12 +5,14 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-12-23
+
 - zypper: a `zypper install` that pulls in a newer version of an installed
   package (even if that completes a security patch), or a downgrade with
   `--oldpackage`, no longer counts as patch run. Counted are `up`, `update`,
   `patch`, `dup`, `dist-upgrade`, patches installed with `zypper in -t patch`
-  or `patch:<name>` (SUSE Manager), and updates by YaST or PackageKit. The state file of SUSE
-  hosts is rebuilt once from all zypp history archives
+  or `patch:<name>` (SUSE Manager), and updates by YaST or PackageKit. The
+  state file of SUSE hosts is rebuilt once from all zypp history archives
 - A known run that started in the same second as the first entry of a new
   or rotated history log was dropped from the state file. It is kept now,
   unless the log has it itself
