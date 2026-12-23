@@ -221,20 +221,22 @@ parse_apt() {
 
 # zypp history: zypp logs upgrades as "install" too. A block starts with a
 # "command" line; one of its installs counts if the zypper subcommand updates
-# (up, update, patch, dup, dist-upgrade), if a patch went from needed to
-# applied, or if the package was installed before and the run is no zypper
-# command (YaST, PackageKit, no command line). A "zypper in" that pulls in a
-# newer dependency, or a downgrade, is no patch run. The subcommand is the
-# first word after the options, not any word: "zypper in patch" installs the
-# package patch.
+# (up, update, patch, dup, dist-upgrade), if the command installs patches
+# (-t patch, patch:<name>, as SUSE Manager does) and one went from needed to
+# applied, or if the run is no zypper command (YaST, PackageKit, no command
+# line) and the package was installed before or a patch was applied. A
+# "zypper in" that pulls in a newer dependency (and so may complete a patch),
+# or a downgrade, is no patch run. The subcommand is the first word after the
+# options, not any word: "zypper in patch" installs the package patch.
 parse_zypp() {
     awk -F'|' -v EXCLUDES="$EXCLUDES" "$AWK_LIB"'
     function flush(    i, c) {
         c = 0
         for (i = 1; i <= n; i++)
-            if ((updating || patched || (known[i] && !zypper)) && !excluded(names[i])) c++
+            if ((updating || (patched && (patches || !zypper)) || (known[i] && !zypper)) &&
+                !excluded(names[i])) c++
         if (n && c > 0) print "run|" start "|2|" c "|" clean(cmd)
-        n = 0; updating = 0; patched = 0; zypper = 0; start = ""; cmd = ""
+        n = 0; updating = 0; patched = 0; patches = 0; zypper = 0; start = ""; cmd = ""
     }
     /^#/ || !valid_time($1) { next }
     {
@@ -246,6 +248,9 @@ parse_zypp() {
         start = $1; cmd = $4; gsub(/\047/, "", cmd)
         w = split(cmd, words, " ")
         prog = words[1]; sub(/.*\//, "", prog); zypper = (prog == "zypper")
+        for (i = 2; i <= w; i++)
+            if (words[i] ~ /^(-tpatch|--type=patch|patch:.+)$/ ||
+                (words[i] ~ /^(-t|--type)$/ && words[i + 1] == "patch")) patches = 1
         for (i = 2; i <= w; i++) {
             if (words[i] ~ /^-/) continue
             updating = (words[i] ~ /^(up|update|patch|dup|dist-upgrade)$/)

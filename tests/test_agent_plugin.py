@@ -312,6 +312,52 @@ def test_zypp_install_with_upgraded_dependency_does_not_count(zypp):
     assert zypp.run().updates == []
 
 
+def test_zypp_install_completing_a_patch_does_not_count(zypp):
+    # seen on Leap 16.0: the newer libcurl4 marks a security patch as applied
+    t1, t2 = "2026-12-01 03:00:00", "2026-12-05 03:00:00"
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "in", "libcurl4"])
+        + zypp_install(t1, "libcurl4", "8.0")
+        + zypp_command(t2, ["zypper", "-n", "in", "curl"])
+        + zypp_install(t2, "libcurl4", "8.1")
+        + zypp_install(t2, "curl", "8.1")
+        + zypp_patch(t2, "openSUSE-2026-1"),
+    )
+    assert zypp.run().updates == []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["-t", "patch", "SUSE-2026-1"],
+        ["--type=patch", "SUSE-2026-1"],
+        ["--type", "patch", "SUSE-2026-1"],
+        ["patch:SUSE-2026-1"],
+    ],
+)
+def test_zypp_patch_install_counts(zypp, args):
+    t1 = "2026-12-01 03:00:00"
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "--non-interactive", "in"] + args)
+        + zypp_install(t1, "openssl-3")
+        + zypp_patch(t1, "SUSE-2026-1"),
+    )
+    assert [u[:3] for u in zypp.run().updates] == [[str(ts(t1)), "2", "1"]]
+
+
+def test_zypp_patch_applied_by_yast_counts(zypp):
+    t1 = "2026-12-01 03:00:00"
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["/usr/lib/YaST2/bin/y2start", "online_update"])
+        + zypp_install(t1, "openssl-3")
+        + zypp_patch(t1, "SUSE-2026-1"),
+    )
+    assert [u[:3] for u in zypp.run().updates] == [[str(ts(t1)), "2", "1"]]
+
+
 def test_zypp_package_named_patch_is_no_update(zypp):
     t1, t2 = "2026-12-01 03:00:00", "2026-12-05 03:00:00"
     zypp.write(
