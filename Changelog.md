@@ -5,6 +5,9 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- README brought to the state of 2.5.8: update runs per package manager,
+  tested distributions, updating from older versions
+
 ## [2.5.8] - 2026-12-23
 
 - zypper: a `zypper install` that pulls in a newer version of an installed
@@ -16,6 +19,14 @@ and the release tags `v<version>`.
 - A known run that started in the same second as the first entry of a new
   or rotated history log was dropped from the state file. It is kept now,
   unless the log has it itself
+- After the update, installs that were counted before disappear from the
+  list, so the age shown for a host can grow
+- Tested in Docker with real package manager runs (update, install that
+  upgrades a dependency, downgrade, dnf-automatic, deleted logs): Ubuntu
+  18.04, 20.04, 22.04, 24.04, 26.04, Oracle Linux 8, 9, 10, SLES 15.7, 16.0,
+  openSUSE Leap 15.6, 16.0
+- Repository: only the plugin, its tests and the CI setup are tracked; the
+  CI script passes the black, isort and flake8 settings itself
 
 ## [2.5.7] - 2026-12-23
 
@@ -29,6 +40,9 @@ and the release tags `v<version>`.
   command (update-manager, PackageKit) count. The state file of apt hosts is
   rebuilt once from all apt history archives; runs older than the oldest
   archive are dropped
+- Tested in Docker on Oracle Linux 8, 9, 10 and Ubuntu 24.04: `dnf install`
+  and `apt install` that upgrade a dependency do not count, dnf-automatic
+  writes no command line and counts
 
 ## [2.5.6] - 2026-12-18
 
