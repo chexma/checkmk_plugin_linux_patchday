@@ -120,7 +120,6 @@ Developed in the devcontainer of
 .devcontainer/ci.sh        # black, isort, flake8, pytest, cmk-validate-plugins
 pytest                     # tests/: the Bash plugin against a fake root, check, rules, bakery
 .devcontainer/build.sh     # MKP from ./package
-tools/test-distros.sh      # real distributions in Docker (outside the devcontainer)
 ```
 
 ## License
