@@ -19,8 +19,10 @@ description:
  A patch run is a run of the package manager that upgraded at least one
  installed package; pure installations do not count. The packages of the
  Checkmk agent and further packages can be excluded by name prefix. On dnf
- a new kernel counts as upgrade if a kernel package of the same name was
- installed before. Small runs of the same command at most 30 minutes apart,
+ only update commands ({upgrade}, {update}, {upgrade-minimal}, {distro-sync})
+ and transactions without a command (dnf-automatic, PackageKit) count, so an
+ install that pulls in a newer dependency is no patch run; a new kernel counts
+ as upgrade if a kernel package of the same name was installed before. Small runs of the same command at most 30 minutes apart,
  as made by {unattended-upgrades}, are combined into one.
 
  The plugin keeps the known runs in {$MK_VARDIR/linux_patch_day.state}, so

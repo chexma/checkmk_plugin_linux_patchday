@@ -342,6 +342,57 @@ def test_dnf_kernel_install_counts_if_kernel_was_there(dnf):
     ]
 
 
+def test_dnf_install_with_upgraded_dependency_does_not_count(dnf):
+    db = dnf.dnf_db()
+    t1, t2 = ts("2026-12-01 03:00:00"), ts("2026-12-02 03:00:00")
+    db.transaction(t1, "-y update", [("libs", UPGRADE), ("libs", UPGRADED)])
+    db.transaction(
+        t2, "install -y tool tool-utils", [("tool", INSTALL), ("libs", UPGRADE), ("libs", UPGRADED)]
+    )
+    assert dnf.run().updates == [[str(t1), "2", "1", "dnf -y update"]]
+
+
+@pytest.mark.parametrize(
+    "cmdline",
+    [
+        "",
+        "-x kernel* upgrade",
+        "upgrade-minimal --security",
+        "distro-sync",
+        "up",
+        "--refresh update",
+    ],
+)
+def test_dnf_update_commands_and_empty_command_count(dnf, cmdline):
+    db = dnf.dnf_db()
+    t1 = ts("2026-12-01 03:00:00")
+    db.transaction(t1, cmdline, [("a", UPGRADE), ("a", UPGRADED)])
+    assert [u[:3] for u in dnf.run().updates] == [[str(t1), "2", "1"]]
+
+
+@pytest.mark.parametrize("cmdline", ["reinstall a", "history undo 4", "swap a b", "-y install a"])
+def test_dnf_other_commands_do_not_count(dnf, cmdline):
+    db = dnf.dnf_db()
+    db.transaction(ts("2026-12-01 03:00:00"), cmdline, [("a", UPGRADE), ("a", UPGRADED)])
+    assert dnf.run().updates == []
+
+
+def test_dnf_old_state_file_is_rebuilt(dnf):
+    db = dnf.dnf_db()
+    t1, t2 = ts("2026-12-01 03:00:00"), ts("2026-12-02 03:00:00")
+    db.transaction(t1, "update", [("a", UPGRADE)])
+    db.transaction(t2, "install b", [("b", INSTALL), ("a", UPGRADE)])
+    # written by 2.5.6, newer than the database: without the new header the fast path
+    # would print it unchanged
+    dnf.state.parent.mkdir(parents=True, exist_ok=True)
+    dnf.state.write_text(
+        f"# linux_patch_day state 1\nupdate|{t2}|2|1|dnf install b\nupdate|{t1}|2|1|dnf update\n"
+    )
+    age(dnf, "/var/lib/dnf/history.sqlite")
+    assert [u[0] for u in dnf.run().updates] == [str(t1)]
+    assert dnf.state.read_text().splitlines()[0] == "# linux_patch_day state 2"
+
+
 def test_dnf_failed_and_partial_transactions(dnf):
     db = dnf.dnf_db()
     t1, t2, t3 = ts("2026-12-01 03:00:00"), ts("2026-12-02 03:00:00"), ts("2026-12-03 03:00:00")

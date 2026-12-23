@@ -243,13 +243,22 @@ parse_zypp() {
 }
 
 # dnf 4 history database, read directly (dnf itself loads too much). A
-# transaction counts with an upgrade (action 6) or obsolete (4), or with an
-# install (1) of a kernel package whose name was in an earlier transaction:
-# kernels are installed side by side. Prints run|<epoch>|... and cover|<epoch>.
+# transaction counts if its command is an update command (as with zypp: an
+# install that pulls in a newer dependency is no patch run) or empty
+# (dnf-automatic, PackageKit, Cockpit), and if it has an upgrade (action 6) or
+# obsolete (4), or an install (1) of a kernel package whose name was in an
+# earlier transaction: kernels are installed side by side. The command may be
+# any word that is no option, as option values (-x pkg) can come before it.
+# Prints run|<epoch>|... and cover|<epoch>.
 # Python 3.6 (RHEL 8 platform-python) compatible; no single quotes in here.
 DNF_PY='
 import sqlite3, sys
 db, excludes = sys.argv[1], sys.argv[2].split()
+UPDATE_COMMANDS = {
+    "update", "upgrade", "up", "update-to", "upgrade-to", "localupdate",
+    "update-minimal", "upgrade-minimal", "up-min",
+    "distro-sync", "distrosync", "distribution-synchronization", "dsync",
+}
 con = sqlite3.connect("file:" + db + "?mode=ro", uri=True)
 rows = con.execute(
     "SELECT t.id, t.dt_begin, t.state, t.cmdline, ti.action, ti.state, r.name"
@@ -265,7 +274,8 @@ seen, current = set(), None
 def flush(run):
     tid, begin, tstate, cmdline, count, item_error, names = run
     seen.update(names)
-    if count == 0:
+    words = [w for w in (cmdline or "").split() if not w.startswith("-")]
+    if count == 0 or (words and not UPDATE_COMMANDS.intersection(words)):
         return
     if tstate == 1:
         result = 3 if item_error else 2
@@ -399,6 +409,9 @@ main() {
     MK_VARDIR="${MK_VARDIR:-/var/lib/check_mk_agent}"
     STATE_FILE="$MK_VARDIR/linux_patch_day.state"
     STATE_HEADER="# linux_patch_day state 1"
+    # dnf counts by command since 2.5.7: a new header drops the old runs once,
+    # the database has them all
+    [ "$pm" = dnf ] && STATE_HEADER="# linux_patch_day state 2"
     START=$(date +%s)
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/linux_patch_day.XXXXXX") || exit 1
     trap 'rm -rf "$WORK"' EXIT

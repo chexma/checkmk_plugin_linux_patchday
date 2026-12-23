@@ -127,6 +127,7 @@ class DnfHistory:
         schema = DNF_SCHEMA.read_text()
         self.con.executescript(schema[schema.index("(") + 1 : schema.rindex(")")])
         self.items: dict[str, int] = {}
+        self.versions = 0
 
     def transaction(self, begin, cmdline, items, state=1, end=None, item_state=1):
         """items: (name, action) pairs"""
@@ -137,7 +138,8 @@ class DnfHistory:
         )
         trans_id = cur.lastrowid
         for name, action in items:
-            version = str(len(self.items) + 1)
+            self.versions += 1
+            version = str(self.versions)
             item_id = self.con.execute("INSERT INTO item (item_type) VALUES (1)").lastrowid
             self.con.execute(
                 "INSERT INTO rpm VALUES (?, ?, 0, ?, '1.el9', 'x86_64')",

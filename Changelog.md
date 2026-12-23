@@ -5,6 +5,12 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- dnf: only update commands (`upgrade`, `update`, `upgrade-minimal`,
+  `distro-sync` and their aliases) and transactions without a command
+  (dnf-automatic, PackageKit, Cockpit) count as patch runs. Before, a
+  `dnf install` that pulled in a newer dependency counted too. The state file
+  of dnf hosts is rebuilt once from the dnf database
+
 ## [2.5.6] - 2026-12-18
 
 - HW/SW inventory: Patchday > Last Update is stored as text instead of epoch,

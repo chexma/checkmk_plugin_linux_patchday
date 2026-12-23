@@ -21,7 +21,7 @@ A run of the package manager that upgraded at least one installed package.
 |---|---|---|
 | Debian, Ubuntu | `/var/log/apt/history.log` and its archives | block with `Upgrade:`; `Error:` = failed |
 | SUSE | `/var/log/zypp/history` and its archives | `install` lines after a `zypper up/update/patch/dup/dist-upgrade`, after a patch went from `needed` to `applied`, or of a package installed before |
-| RHEL, Oracle Linux | `/var/lib/dnf/history.sqlite` | upgrade or obsolete; install of a kernel package whose name was installed before |
+| RHEL, Oracle Linux | `/var/lib/dnf/history.sqlite` | transaction of `dnf upgrade/update/upgrade-minimal/distro-sync` or without a command (dnf-automatic, PackageKit, Cockpit) with an upgrade or obsolete, or the install of a kernel package whose name was installed before; `dnf install` pulling in a newer dependency does not count |
 
 - Pure installs do not count. Packages can be excluded by name prefix;
   `check-mk-agent` is excluded by default.
