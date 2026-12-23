@@ -63,6 +63,56 @@ def test_apt_pure_install_does_not_count(apt):
     assert apt.run().updates == []
 
 
+def test_apt_install_with_upgraded_dependency_does_not_count(apt):
+    apt.write(
+        "/var/log/apt/history.log",
+        apt_block(
+            "2026-12-01 03:00:00",
+            install="tool:amd64 (2.0)",
+            upgrade="libtool1:amd64 (1.0, 2.0)",
+            cmd="apt install -y tool",
+        ),
+    )
+    assert apt.run().updates == []
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "",
+        "apt upgrade",
+        "apt full-upgrade -y",
+        "apt-get -o Dpkg::Options::=--force-confold -y dist-upgrade",
+        "aptitude safe-upgrade",
+        "apt-get install --only-upgrade curl",
+        "/usr/bin/unattended-upgrade",
+    ],
+)
+def test_apt_update_commands_and_no_command_count(apt, cmd):
+    apt.write(
+        "/var/log/apt/history.log",
+        apt_block("2026-12-01 03:00:00", upgrade="curl:amd64 (1, 2)", cmd=cmd),
+    )
+    assert [u[:3] for u in apt.run().updates] == [[str(ts("2026-12-01 03:00:00")), "2", "1"]]
+
+
+def test_apt_old_state_file_is_rebuilt(apt):
+    t1, t2 = "2026-11-01 03:00:00", "2026-11-15 03:00:00"
+    apt.write("/var/log/apt/history.log.1", apt_block(t1, upgrade="a:amd64 (1, 2)"))
+    apt.write(
+        "/var/log/apt/history.log",
+        apt_block(t2, install="b:amd64 (1)", upgrade="c:amd64 (1, 2)", cmd="apt install b"),
+    )
+    # written by 2.5.6 after both runs: the fast path would print it unchanged
+    apt.state.parent.mkdir(parents=True, exist_ok=True)
+    apt.state.write_text(
+        f"# linux_patch_day state 1\nupdate|{ts(t2)}|2|1|apt install b\n"
+        f"update|{ts(t1)}|2|1|apt-get -y upgrade\n"
+    )
+    age(apt, "/var/log/apt/history.log", "/var/log/apt/history.log.1")
+    assert [u[0] for u in apt.run().updates] == [str(ts(t1))]
+
+
 def test_apt_excluded_packages_do_not_count(apt):
     apt.config.write_text("updatecount=30\nexclude=check-mk-agent\nexclude=linux-\n")
     apt.write(
@@ -431,7 +481,7 @@ def test_rhel_like_systems_are_dnf(host, os_id):
 
 # --------------------------------------------- state file, fast path, baseline
 
-STATE_HEADER = "# linux_patch_day state 1"
+STATE_HEADER = "# linux_patch_day state 2"  # apt and dnf; zypp has state 1
 T1, T2, T3 = "2026-11-01 03:00:00", "2026-11-15 03:00:00", "2026-12-01 03:00:00"
 
 

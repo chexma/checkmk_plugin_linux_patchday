@@ -171,12 +171,28 @@ function valid_time(t) {
 }
 '
 
-# apt history: one block per apt run, from Start-Date to End-Date.
+# apt history: one block per apt run, from Start-Date to End-Date. A block
+# counts with upgraded packages if its command is an update: upgrade,
+# full-upgrade, dist-upgrade, safe-upgrade or --only-upgrade (as any word, as
+# option values can come first), unattended-upgrade, or no command at all
+# (update-manager, PackageKit and other python-apt tools write none). An
+# "apt install" that pulls in a newer dependency is no patch run.
 # Prints run|<local time>|<result>|<count>|<command> and cover|<local time>.
 parse_apt() {
     awk -v EXCLUDES="$EXCLUDES" "$AWK_LIB"'
+    function updating(cmd,    w, n, i, prog) {
+        n = split(cmd, w, " ")
+        if (n == 0) return 1
+        prog = w[1]; sub(/.*\//, "", prog)
+        if (prog ~ /^unattended-upgrades?$/) return 1
+        for (i = 2; i <= n; i++)
+            if (w[i] ~ /^(upgrade|full-upgrade|dist-upgrade|safe-upgrade|--only-upgrade)$/)
+                return 1
+        return 0
+    }
     function flush() {
-        if (start != "" && count > 0) print "run|" start "|" result "|" count "|" clean(cmd)
+        if (start != "" && count > 0 && updating(cmd))
+            print "run|" start "|" result "|" count "|" clean(cmd)
         start = ""; count = 0
     }
     /^Start-Date: / {
@@ -409,9 +425,9 @@ main() {
     MK_VARDIR="${MK_VARDIR:-/var/lib/check_mk_agent}"
     STATE_FILE="$MK_VARDIR/linux_patch_day.state"
     STATE_HEADER="# linux_patch_day state 1"
-    # dnf counts by command since 2.5.7: a new header drops the old runs once,
-    # the database has them all
-    [ "$pm" = dnf ] && STATE_HEADER="# linux_patch_day state 2"
+    # dnf and apt count by command since 2.5.7: a new header drops the old runs
+    # once, they are read again from the database or all apt archives
+    [ "$pm" = zypp ] || STATE_HEADER="# linux_patch_day state 2"
     START=$(date +%s)
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/linux_patch_day.XXXXXX") || exit 1
     trap 'rm -rf "$WORK"' EXIT

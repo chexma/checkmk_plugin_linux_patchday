@@ -10,6 +10,11 @@ and the release tags `v<version>`.
   (dnf-automatic, PackageKit, Cockpit) count as patch runs. Before, a
   `dnf install` that pulled in a newer dependency counted too. The state file
   of dnf hosts is rebuilt once from the dnf database
+- apt: the same, only `upgrade`, `full-upgrade`, `dist-upgrade`,
+  `safe-upgrade`, `--only-upgrade`, unattended-upgrades and runs without a
+  command (update-manager, PackageKit) count. The state file of apt hosts is
+  rebuilt once from all apt history archives; runs older than the oldest
+  archive are dropped
 
 ## [2.5.6] - 2026-12-18
 

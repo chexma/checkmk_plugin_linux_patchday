@@ -19,7 +19,7 @@ A run of the package manager that upgraded at least one installed package.
 
 | System | Source | Patch run |
 |---|---|---|
-| Debian, Ubuntu | `/var/log/apt/history.log` and its archives | block with `Upgrade:`; `Error:` = failed |
+| Debian, Ubuntu | `/var/log/apt/history.log` and its archives | block with `Upgrade:` whose command is `upgrade`/`full-upgrade`/`dist-upgrade`/`safe-upgrade`/`--only-upgrade`, `unattended-upgrade`, or missing (update-manager, PackageKit); `Error:` = failed; `apt install` pulling in a newer dependency does not count |
 | SUSE | `/var/log/zypp/history` and its archives | `install` lines after a `zypper up/update/patch/dup/dist-upgrade`, after a patch went from `needed` to `applied`, or of a package installed before |
 | RHEL, Oracle Linux | `/var/lib/dnf/history.sqlite` | transaction of `dnf upgrade/update/upgrade-minimal/distro-sync` or without a command (dnf-automatic, PackageKit, Cockpit) with an upgrade or obsolete, or the install of a kernel package whose name was installed before; `dnf install` pulling in a newer dependency does not count |
 
