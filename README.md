@@ -10,21 +10,41 @@ Patchday  Last updates installed at 12 Dec 2026 - updates shown since 03 Sep 202
 ```
 
 Checkmk 2.5 only (agent bakery API v2). Supported hosts: Ubuntu 18.04 and
-later, SLES 15/16, Red Hat Enterprise Linux and Oracle Linux 8 to 10. Tested
-on real servers: Ubuntu 18.04, 22.04, 24.04, 26.04 and Oracle Linux 9.9.
+later, SLES 15/16, Red Hat Enterprise Linux and Oracle Linux 8 to 10.
+
+Tested on real servers: Ubuntu 18.04, 22.04, 24.04, 26.04 and Oracle Linux
+9.9. Version 2.5.8 is tested in Docker on Ubuntu 18.04, 20.04, 22.04, 24.04,
+26.04, Oracle Linux 8, 9, 10, SLES 15.7, 16.0 and openSUSE Leap 15.6, 16.0
+(real package manager runs: update, install that upgrades a dependency,
+downgrade, dnf-automatic, deleted logs).
 
 ## What counts as a patch run
 
-A run of the package manager that upgraded at least one installed package.
+An **update run** of the package manager that upgraded at least one installed
+package. Installing a package does not count, even if it pulls in a newer
+version of an installed library (`dnf install net-snmp-utils` upgrading
+`net-snmp-libs`, for example); neither does a downgrade.
 
-| System | Source | Patch run |
+| System | Source | Update runs |
 |---|---|---|
-| Debian, Ubuntu | `/var/log/apt/history.log` and its archives | block with `Upgrade:` whose command is `upgrade`/`full-upgrade`/`dist-upgrade`/`safe-upgrade`/`--only-upgrade`, `unattended-upgrade`, or missing (update-manager, PackageKit); `Error:` = failed; `apt install` pulling in a newer dependency does not count |
-| SUSE | `/var/log/zypp/history` and its archives | `install` lines after a `zypper up/update/patch/dup/dist-upgrade`, after `zypper in -t patch`/`patch:<name>` (SUSE Manager) that applied a patch, or of a package installed before or with an applied patch if the run is no zypper command (YaST, PackageKit); `zypper in` pulling in a newer dependency (even if that completes a patch) or a downgrade does not count |
-| RHEL, Oracle Linux | `/var/lib/dnf/history.sqlite` | transaction of `dnf upgrade/update/upgrade-minimal/distro-sync` or without a command (dnf-automatic, PackageKit, Cockpit) with an upgrade or obsolete, or the install of a kernel package whose name was installed before; `dnf install` pulling in a newer dependency does not count |
+| Debian, Ubuntu | `/var/log/apt/history.log` and its archives | `upgrade`, `full-upgrade`, `dist-upgrade`, `safe-upgrade`, `install --only-upgrade` (apt, apt-get, aptitude); unattended-upgrades; runs without a command line (update-manager, PackageKit) |
+| SUSE | `/var/log/zypp/history` and its archives | `zypper up`, `update`, `patch`, `dup`, `dist-upgrade`; patches installed with `zypper in -t patch` or `patch:<name>` (SUSE Manager); updates by YaST or PackageKit |
+| RHEL, Oracle Linux | `/var/lib/dnf/history.sqlite` (dnf 4) | `dnf`/`yum` `upgrade`, `update`, `upgrade-minimal`, `distro-sync` and their aliases; transactions without a command line (dnf-automatic, PackageKit, Cockpit) |
 
-- Pure installs do not count. Packages can be excluded by name prefix;
-  `check-mk-agent` is excluded by default.
+Details:
+
+- apt and dnf find the command anywhere after the options
+  (`apt-get -o Dpkg::Options::=--force-confold -y dist-upgrade`,
+  `dnf -x kernel* upgrade`). zypper takes the first word after the options,
+  because `zypper in patch` installs the package `patch`.
+- On SUSE an ordinary `zypper in` can complete a security patch (the patch
+  goes from `needed` to `applied`); that alone is no patch run.
+- dnf installs kernels side by side: within an update run, the install of a
+  kernel package whose name was installed before counts as upgrade.
+- apt: a run with `Error:` is a failed run; dnf: the state of the transaction
+  and its items (failed, aborted, succeeded with errors).
+- Packages can be excluded by name prefix; `check-mk-agent` is excluded by
+  default.
 - `unattended-upgrades` splits a run into many small ones: runs with the
   same command at most 30 minutes apart are one run.
 - Failed or aborted runs are listed as "updates with problems", but **do not
@@ -65,9 +85,20 @@ Windows hosts.
 The agent plugin keeps the known runs in
 `$MK_VARDIR/linux_patch_day.state` (usually
 `/var/lib/check_mk_agent/linux_patch_day.state`). The log replaces the known
-runs for the time it covers; older runs come from the state file. As long as
-neither the history nor the configuration changed, the plugin only prints the
-state file. Deleting the state file makes it read all archives again.
+runs for the time it covers; older runs come from the state file, also a
+run that started in the same second as the first entry of a new log. As long
+as neither the history nor the configuration changed, the plugin only prints
+the state file. Deleting the state file makes it read all archives again.
+
+## Updating from older versions
+
+2.5.7 (apt, dnf) and 2.5.8 (zypper) count runs by their command. The first
+run of the new agent plugin replaces the old state file and reads the
+history again: on dnf hosts everything comes back from the database, on apt
+and SUSE hosts from all log archives. Runs older than the oldest archive are
+dropped (default logrotate settings: apt keeps 12 months, zypp up to 5
+years). Installs that were counted before disappear from the list, so the
+age of a host can grow after the update.
 
 ## Installation
 
@@ -118,7 +149,7 @@ Developed in the devcontainer of
 
 ```bash
 .devcontainer/ci.sh        # black, isort, flake8, pytest, cmk-validate-plugins
-pytest                     # tests/: the Bash plugin against a fake root, check, rules, bakery
+pytest tests               # the Bash plugin against a fake root, check, rules, bakery
 .devcontainer/build.sh     # MKP from ./package
 ```
 
