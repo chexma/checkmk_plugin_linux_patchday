@@ -11,8 +11,8 @@
                 'runs are listed as problems but do not reset the age. Default '
                 'levels 30/90 days. The HW/SW inventory gets the date of the '
                 'last successful patch run as text (node Software > Operating '
-                'system > Patchday, format by rule), with the view "Patchday of '
-                'Linux hosts".\n'
+                'system > Patchday, format by rule), with the view "Patchday '
+                'of Linux hosts".\n'
                 '\n'
                 'Supported: Ubuntu 18.04+, SLES 15/16, RHEL and Oracle Linux '
                 '8-10. Includes an agent bakery rule and plugin (bakery API '
@@ -29,7 +29,7 @@
            'gui': ['views/inv_patchday_linux']},
  'name': 'linux_patch_day',
  'title': 'Linux patch day',
- 'version': '2.5.6',
+ 'version': '2.5.7',
  'version.min_required': '2.5.0',
  'version.packaged': 'cmk-mkp-tool 3.0.0',
  'version.usable_until': None}

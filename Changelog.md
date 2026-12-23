@@ -5,6 +5,8 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-23
+
 - dnf: only update commands (`upgrade`, `update`, `upgrade-minimal`,
   `distro-sync` and their aliases) and transactions without a command
   (dnf-automatic, PackageKit, Cockpit) count as patch runs. Before, a
