@@ -297,17 +297,48 @@ def test_zypp_install_of_new_package_does_not_count(zypp):
     assert zypp.run().updates == []
 
 
-def test_zypp_install_of_known_package_counts(zypp):
+def test_zypp_install_with_upgraded_dependency_does_not_count(zypp):
+    t1, t2, t3 = "2026-12-01 03:00:00", "2026-12-05 03:00:00", "2026-12-06 03:00:00"
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "in", "libcurl4"])
+        + zypp_install(t1, "libcurl4", "8.0")
+        + zypp_command(t2, ["zypper", "in", "curl"])
+        + zypp_install(t2, "libcurl4", "8.1")
+        + zypp_install(t2, "curl", "8.1")
+        + zypp_command(t3, ["zypper", "-n", "in", "--oldpackage", "libcurl4=8.0"])
+        + zypp_install(t3, "libcurl4", "8.0"),
+    )
+    assert zypp.run().updates == []
+
+
+def test_zypp_package_named_patch_is_no_update(zypp):
+    t1, t2 = "2026-12-01 03:00:00", "2026-12-05 03:00:00"
+    zypp.write(
+        "/var/log/zypp/history",
+        zypp_command(t1, ["zypper", "in", "patch"])
+        + zypp_install(t1, "patch", "2.7")
+        + zypp_command(t2, ["zypper", "in", "patch"])
+        + zypp_install(t2, "patch", "2.8"),
+    )
+    assert zypp.run().updates == []
+
+
+# libzypp writes a command line for every program that changes packages
+@pytest.mark.parametrize(
+    "command", [["/usr/lib/YaST2/bin/y2start", "online_update"], ["/usr/libexec/packagekitd"]]
+)
+def test_zypp_known_package_counts_without_zypper(zypp, command):
     t1, t2 = "2026-12-01 03:00:00", "2026-12-05 03:00:00"
     zypp.write(
         "/var/log/zypp/history",
         zypp_command(t1, ["zypper", "in", "htop"])
         + zypp_install(t1, "htop", "1.0")
-        + zypp_command(t2, ["zypper", "in", "htop", "nano"])
+        + zypp_command(t2, command)
         + zypp_install(t2, "htop", "1.1")
         + zypp_install(t2, "nano"),
     )
-    assert zypp.run().updates == [[str(ts(t2)), "2", "1", "zypper in htop nano"]]
+    assert [u[:3] for u in zypp.run().updates] == [[str(ts(t2)), "2", "1"]]
 
 
 def test_zypp_applied_patch_counts(zypp):
@@ -481,7 +512,7 @@ def test_rhel_like_systems_are_dnf(host, os_id):
 
 # --------------------------------------------- state file, fast path, baseline
 
-STATE_HEADER = "# linux_patch_day state 2"  # apt and dnf; zypp has state 1
+STATE_HEADER = "# linux_patch_day state 2"
 T1, T2, T3 = "2026-11-01 03:00:00", "2026-11-15 03:00:00", "2026-12-01 03:00:00"
 
 

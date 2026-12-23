@@ -222,15 +222,19 @@ parse_apt() {
 # zypp history: zypp logs upgrades as "install" too. A block starts with a
 # "command" line; one of its installs counts if the zypper subcommand updates
 # (up, update, patch, dup, dist-upgrade), if a patch went from needed to
-# applied, or if the package was installed before.
+# applied, or if the package was installed before and the run is no zypper
+# command (YaST, PackageKit, no command line). A "zypper in" that pulls in a
+# newer dependency, or a downgrade, is no patch run. The subcommand is the
+# first word after the options, not any word: "zypper in patch" installs the
+# package patch.
 parse_zypp() {
     awk -F'|' -v EXCLUDES="$EXCLUDES" "$AWK_LIB"'
     function flush(    i, c) {
         c = 0
         for (i = 1; i <= n; i++)
-            if ((updating || patched || known[i]) && !excluded(names[i])) c++
+            if ((updating || patched || (known[i] && !zypper)) && !excluded(names[i])) c++
         if (n && c > 0) print "run|" start "|2|" c "|" clean(cmd)
-        n = 0; updating = 0; patched = 0; start = ""; cmd = ""
+        n = 0; updating = 0; patched = 0; zypper = 0; start = ""; cmd = ""
     }
     /^#/ || !valid_time($1) { next }
     {
@@ -241,6 +245,7 @@ parse_zypp() {
         flush()
         start = $1; cmd = $4; gsub(/\047/, "", cmd)
         w = split(cmd, words, " ")
+        prog = words[1]; sub(/.*\//, "", prog); zypper = (prog == "zypper")
         for (i = 2; i <= w; i++) {
             if (words[i] ~ /^-/) continue
             updating = (words[i] ~ /^(up|update|patch|dup|dist-upgrade)$/)
@@ -424,10 +429,10 @@ main() {
 
     MK_VARDIR="${MK_VARDIR:-/var/lib/check_mk_agent}"
     STATE_FILE="$MK_VARDIR/linux_patch_day.state"
-    STATE_HEADER="# linux_patch_day state 1"
-    # dnf and apt count by command since 2.5.7: a new header drops the old runs
-    # once, they are read again from the database or all apt archives
-    [ "$pm" = zypp ] || STATE_HEADER="# linux_patch_day state 2"
+    # Runs are counted by command since 2.5.7 (dnf, apt) and 2.5.8 (zypp): a
+    # new header drops the old runs once, they are read again from the dnf
+    # database or all archives of the apt or zypp history
+    STATE_HEADER="# linux_patch_day state 2"
     START=$(date +%s)
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/linux_patch_day.XXXXXX") || exit 1
     trap 'rm -rf "$WORK"' EXIT

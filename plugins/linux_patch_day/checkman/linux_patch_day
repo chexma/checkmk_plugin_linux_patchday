@@ -21,13 +21,15 @@ description:
  Checkmk agent and further packages can be excluded by name prefix. On apt
  only update commands ({upgrade}, {full-upgrade}, {dist-upgrade},
  {safe-upgrade}, {--only-upgrade}), {unattended-upgrades} and runs without a
- command (update-manager, PackageKit) count. On dnf only update commands
- ({upgrade}, {update}, {upgrade-minimal}, {distro-sync}) and transactions
- without a command (dnf-automatic, PackageKit) count, so an install that
- pulls in a newer dependency is no patch run; a new kernel counts as upgrade
- if a kernel package of the same name was installed before. Small runs of
- the same command at most 30 minutes apart, as made by
- {unattended-upgrades}, are combined into one.
+ command (update-manager, PackageKit) count. On zypper only {up}, {update},
+ {patch}, {dup}, {dist-upgrade}, applied patches and package updates by YaST
+ or PackageKit count. On dnf only update commands ({upgrade}, {update},
+ {upgrade-minimal}, {distro-sync}) and transactions without a command
+ (dnf-automatic, PackageKit) count, so an install that pulls in a newer
+ dependency is no patch run; a new kernel counts as upgrade if a kernel
+ package of the same name was installed before. Small runs of the same
+ command at most 30 minutes apart, as made by {unattended-upgrades}, are
+ combined into one.
 
  The plugin keeps the known runs in {$MK_VARDIR/linux_patch_day.state}, so
  rotated or deleted logs lose nothing. As long as the history does not

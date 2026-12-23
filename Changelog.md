@@ -5,6 +5,12 @@ and the release tags `v<version>`.
 
 ## [Unreleased]
 
+- zypper: a `zypper install` that pulls in a newer version of an installed
+  package, or a downgrade with `--oldpackage`, no longer counts as patch run.
+  Counted are `up`, `update`, `patch`, `dup`, `dist-upgrade`, applied
+  patches, and package updates by YaST or PackageKit. The state file of SUSE
+  hosts is rebuilt once from all zypp history archives
+
 ## [2.5.7] - 2026-12-23
 
 - dnf: only update commands (`upgrade`, `update`, `upgrade-minimal`,
